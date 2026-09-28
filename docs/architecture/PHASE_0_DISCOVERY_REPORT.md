@@ -15,7 +15,7 @@
 | Legacy authentication | Laravel uses local session authentication, a local users table, and a role field. | This does not establish the new platform identity provider or enterprise RBAC model. |
 | Legacy data | Website/CMS, chatbot sessions, logs, feedback, contact enquiries, and career application records are present. | Do not migrate these records without a named owner and approved use case. |
 | Existing APIs | The Laravel application exposes public search and chatbot endpoints only. | The FastAPI service will define its own contract in Phase 2. |
-| Local model setup | Ollama and qwen3:8b are available locally. | The model is ready for later phases but is not connected to either application. |
+| Local model setup | Ollama is installed locally; the selected chat model is qwen2.5:3b (run `ollama pull qwen2.5:3b` before Phase 7). | The model is not pulled yet and is not connected to either application. |
 
 ## System boundaries
 

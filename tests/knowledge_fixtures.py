@@ -1,0 +1,52 @@
+"""Shared knowledge test doubles: a tiny deterministic embedder and an importer
+wired to in-memory Qdrant and an in-memory document repository."""
+
+import math
+import zlib
+from pathlib import Path
+
+from qdrant_client import AsyncQdrantClient
+
+from app.rag.embeddings.sparse import tokenize
+from app.rag.ingestion.importer import KnowledgeImporter
+from app.rag.retrieval.store import KnowledgeStore
+from app.repositories.knowledge import MemoryDocumentRepository
+from tests.conftest import MemoryAuditRecorder
+
+SAMPLES = Path(__file__).resolve().parents[1] / "knowledge_base"
+
+
+class HashingEmbedder:
+    """Bag-of-words vectors: texts sharing words are close. Stands in for BGE-M3."""
+
+    dimension = 256
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        vectors = []
+        for text in texts:
+            vector = [0.0] * self.dimension
+            for token in tokenize(text):
+                vector[zlib.crc32(token.encode()) % self.dimension] += 1.0
+            norm = math.sqrt(sum(value * value for value in vector)) or 1.0
+            vectors.append([value / norm for value in vector])
+        return vectors
+
+
+class KnowledgeHarness:
+    def __init__(self) -> None:
+        self.client = AsyncQdrantClient(location=":memory:")
+        self.store = KnowledgeStore(self.client, "test_knowledge")
+        self.embedder = HashingEmbedder()
+        self.repository = MemoryDocumentRepository()
+        self.audit = MemoryAuditRecorder()
+        self.importer = KnowledgeImporter(
+            repository=self.repository,
+            store=self.store,
+            embedder=self.embedder,
+            audit=self.audit,
+            chunk_size=900,
+            chunk_overlap=150,
+        )
+
+    async def point_count(self) -> int:
+        return (await self.client.count("test_knowledge")).count

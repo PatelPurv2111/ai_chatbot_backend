@@ -44,3 +44,7 @@ temp/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Organisation knowledge PDFs stay out of Git; only generated samples are tracked.
+knowledge_base/**/*.pdf
+!knowledge_base/**/sample-*.pdf

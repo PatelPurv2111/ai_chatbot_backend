@@ -1,5 +1,12 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Real-model tests are slow; run them on demand with `pytest -m ollama -s`.
+addopts = "-m 'not ollama'"
+markers = ["ollama: calls the real local Ollama model"]
+filterwarnings = [
+    # Tests use in-memory Qdrant, which ignores payload indexes; the server uses them.
+    "ignore:Payload indexes have no effect in the local Qdrant",
+]
 
 [tool.ruff]
 target-version = "py312"
@@ -12,3 +19,7 @@ select = ["E", "F", "I", "UP"]
 python_version = "3.12"
 files = ["app"]
 strict = true
+
+[tool.ruff.lint.per-file-ignores]
+# Mostly prose for the sample PDFs; wrapping it harder hurts readability.
+"scripts/generate_sample_knowledge.py" = ["E501"]

@@ -27,8 +27,49 @@ class Settings(BaseSettings):
     redis_url: str = "redis://127.0.0.1:6379/0"
     qdrant_url: str = "http://127.0.0.1:6333"
     ollama_url: str = "http://127.0.0.1:11434"
+
     oidc_issuer: str | None = None
     oidc_audience: str | None = None
+    # Optional override; otherwise discovered from the issuer's OIDC metadata.
+    oidc_jwks_url: str | None = None
+
+    llm_provider: str = "ollama"
+    llm_base_url: str = "http://127.0.0.1:11434/v1"
+    llm_model: str = "qwen2.5:3b"
+    # Only for a hosted OpenAI-compatible provider; Ollama needs no key.
+    llm_api_key: str | None = None
+    # CPU inference of a 3B model can take tens of seconds per turn.
+    llm_timeout_seconds: float = 120.0
+    llm_context_tokens: int = 8192
+    llm_temperature: float = 0.1
+    # Model rounds that may request tools before a final answer is forced.
+    chat_max_tool_rounds: int = 4
+    chat_tool_timeout_seconds: float = 20.0
+    # Earlier user/assistant turns sent to the model with each new question.
+    chat_history_turns: int = 6
+    embedding_model: str = "BAAI/bge-m3"
+    embedding_device: str = "cpu"
+    embedding_batch_size: int = 16
+    # Load models from the local Hugging Face cache only; never download at runtime.
+    embedding_local_files_only: bool = True
+    # Optional cross-encoder (e.g. "BAAI/bge-reranker-v2-m3"); None keeps RRF order.
+    reranker_model: str | None = None
+
+    knowledge_collection: str = "knowledge_chunks"
+    knowledge_chunk_size: int = 900
+    knowledge_chunk_overlap: int = 150
+    # Minimum BGE-M3 cosine similarity for the meaning-based half of hybrid search.
+    # Measured on the samples: relevant passages 0.46-0.68, unrelated at most 0.32.
+    knowledge_min_similarity: float = 0.42
+    # Load the embedding model in the background at startup so the first search
+    # does not wait ~20 s.
+    embedding_warmup: bool = True
+
+    ticket_provider: str = "development"
+
+    @property
+    def is_development(self) -> bool:
+        return self.app_env == "development"
 
 
 @lru_cache

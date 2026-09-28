@@ -5,7 +5,7 @@
 - Frontend: `C:\\Users\\purv.patel\\Desktop\\ai_frontend`
 - Backend: `C:\\Users\\purv.patel\\Desktop\\ai_backend`
 
-**Current status: Phase 0 and Phase 4 in progress; Phases 1–3 complete**
+**Current status (2026-09-28): Phases 1–3 complete; Phases 4–5 complete locally, waiting on company access; Phase 6 complete with sample PDFs; Phase 7 complete (assets tool deferred); Phase 0 in progress. Next: Phase 8.**
 
 ## Progress summary
 
@@ -13,12 +13,12 @@
 | --- | --- | --- |
 | 0 | Discovery and access confirmation | In progress |
 | 1 | Workstation and repository setup | Complete |
-| 2 | Initial application foundations | Complete |
+| 2 | Initial application foundations | Complete (CI deferred) |
 | 3 | Local infrastructure | Complete |
-| 4 | Authentication, authorization and audit | In progress |
-| 5 | Read-only ticket integration | Not started |
-| 6 | Knowledge ingestion and RAG | Not started |
-| 7 | AI chat and tool orchestration | Not started |
+| 4 | Authentication, authorization and audit | Local work complete; company OIDC pending |
+| 5 | Read-only ticket integration | Local work complete; Freshservice adapter pending |
+| 6 | Knowledge ingestion and RAG | Complete with sample PDFs; real PDFs pending |
+| 7 | AI chat and tool orchestration | Complete; assets tool deferred (no asset source yet) |
 | 8 | Frontend product experience | Not started |
 | 9 | Evaluation, safety and observability | Not started |
 | 10 | Similar incidents | Not started |
@@ -35,6 +35,8 @@
 **Goal:** Confirm the systems, data, permissions, and hardware required before implementation.
 
 **Discovery report:** See `docs/architecture/PHASE_0_DISCOVERY_REPORT.md` for confirmed legacy-system findings and the pending access checklist.
+
+**Deferred company integrations:** See `docs/DEFERRED_COMPANY_INTEGRATION_CHECKLIST.md` for the single checklist of company-dependent work from Phases 0–5.
 
 ### Work
 
@@ -65,7 +67,7 @@
 - Installed and verified Git, Node.js, Python 3.12, Docker Desktop, and Ollama.
 - Installed FastAPI and required backend libraries in `ai_backend\.venv`.
 - Installed frontend libraries, Tailwind CSS, shadcn/ui, and supporting UI packages.
-- Verified Ollama and local `qwen3:8b` model.
+- Verified Ollama locally. Selected chat model changed to `qwen2.5:3b` (2026-09-28); pull it with `ollama pull qwen2.5:3b`.
 - Added backend `.env.example`, `README.md`, `requirements.txt`, and minimal FastAPI startup entry point.
 - Added frontend `.env.example` and project README.
 - Updated Git ignore rules so environment files, virtual environments, local databases, model caches, Node modules, and build output stay outside Git.
@@ -87,7 +89,14 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Phase 2 — Initial application foundations
 
-**Status: In progress**
+**Status: Complete (CI workflows deliberately deferred)**
+
+### Completed (2026-09-28)
+
+- Frontend navigation shell: shadcn sidebar (collapsible), header with breadcrumb, API status and read-only badge.
+- Frontend Vitest + Testing Library setup with API client and dashboard tests; Prettier with the Tailwind plugin.
+- Backend `requirements-dev.txt` pins Ruff, MyPy and Pytest; README updated.
+- Deferred by decision: GitHub Actions CI for both repositories.
 
 ### Completed in this start
 
@@ -134,6 +143,12 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 - Configure local Ollama endpoint and BGE-M3 model cache.
 - Add readiness checks for PostgreSQL, Qdrant, Redis, and Ollama.
 
+### Completed (2026-09-28)
+
+- SQLAlchemy models (`app/db/models`) are the Alembic target metadata; `alembic check` reports no drift.
+- Alembic reads `DATABASE_URL` from settings instead of a hardcoded URL.
+- LLM and BGE-M3 embedding settings added to `Settings`.
+
 ### Exit criteria
 
 - Services start with Docker Compose.
@@ -152,7 +167,16 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Phase 4 — Authentication, authorization and audit
 
-**Status: In progress**
+**Status: Local work complete; company OIDC connection pending**
+
+### Completed (2026-09-28)
+
+- One `get_current_user` dependency: OIDC bearer tokens are always validated (discovery-based, cached JWKS, `exp`/`iat`/`sub` required); the `X-Development-User` header works only when `APP_ENV=development`.
+- `require_roles` dependency applied to every ticket endpoint (`app/core/roles.py`).
+- Audit events written to PostgreSQL for every ticket search, view, comment view and denied access, stamped with actor and request ID; requests fail with 503 if the audit write fails.
+- `audit_events` is append-only: a database trigger rejects UPDATE, DELETE and TRUNCATE (migration `20260928_01`).
+- Tests for missing credentials, unknown development users, development header outside development, invalid/expired/wrong-audience/wrong-issuer tokens, missing roles and cross-tenant access.
+- Remaining (company access): real issuer/audience, official role and tenant claim names, frontend login.
 
 **Goal:** Ensure users see and act only on data they are authorized to access.
 
@@ -174,6 +198,23 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Phase 5 — Read-only ticket integration
 
+**Status: Local work complete; Freshservice adapter pending company access**
+
+### Completed (2026-09-28)
+
+- `TicketProvider` interface (`app/domain/tickets/provider.py`); development fixtures moved behind it and blocked outside development.
+- Typed Pydantic response models, validated pagination (`page ≥ 1`, `page_size ≤ 100`) and status counts across all matches.
+- Missing and not-allowed tickets both return the same 404, so ticket IDs cannot be probed.
+- Provider failures return a safe 502 message; internal details are logged only.
+- Frontend: shadcn table, filters, pagination, debounced search, detail sheet with loading and error states, Recharts status chart.
+- Remaining (company access): Freshservice adapter with retry, timeout and rate-limit handling.
+
+### Completed in this start
+
+- Added tenant-filtered, read-only development ticket list and detail endpoints.
+- Added a frontend ticket dashboard with Recharts status visualization.
+- Added access-isolation tests for ticket search and detail retrieval.
+
 **Goal:** Safely search and view tickets from the ticket platform.
 
 ### Work
@@ -193,6 +234,19 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 ---
 
 ## Phase 6 — Knowledge ingestion and RAG
+
+**Status: Complete with sample PDFs; organisation PDFs pending**
+
+### Completed (2026-09-28)
+
+- Admin import instead of user upload: PDFs in `knowledge_base/` plus `manifest.csv` (customer, site, classification, owner), run with `python -m app.rag.ingestion import knowledge_base`.
+- PDF parsing per page (running headers/footers removed; scanned PDFs rejected), chunking with page and section, BGE-M3 dense vectors plus keyword vectors in Qdrant.
+- Hybrid search (reciprocal rank fusion) with a measured similarity cut-off so unrelated questions return nothing; optional cross-encoder reranker setting.
+- Access filtering by customer, site and classification in Qdrant and re-checked in the API.
+- Versioning: unchanged files skipped, changes create a new version, failures keep the previous version live, removed documents retired.
+- `knowledge_documents` table (migration `20260928_02`); audit events for ingest, retire, import and every search.
+- Frontend Knowledge page: search with citation cards (page, section, highlighted snippet) and an access-filtered documents table.
+- Six fictional sample PDFs matching the development customers and roles; DOCX/Markdown and OCR deliberately out of scope.
 
 **Goal:** Ingest approved documents and provide cited knowledge answers.
 
@@ -214,6 +268,20 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 ---
 
 ## Phase 7 — AI chat and tool orchestration
+
+**Status: Complete; assets tool deferred**
+
+### Completed (2026-09-28)
+
+- Chat model interface with an Ollama adapter (native `/api/chat`, so `LLM_CONTEXT_TOKENS` applies) and an OpenAI-compatible adapter for a future hosted model (`LLM_PROVIDER=openai_compatible`). One retry on connection or server errors; model failures return a safe 503.
+- Chat sessions owned by the requesting user (migration `20260928_03`); another user's conversation returns the same 404 as a missing one. Endpoints: `POST /chat/messages`, `GET/DELETE /chat/sessions[/{id}]`, `GET /chat/tools`.
+- Tools: `find_tickets`, `ticket_details`, `read_ticket_comments`, `search_knowledge`. Each has a strict argument schema and required roles, and calls the existing tenant-scoped services with the user's identity. Only permitted tools are offered; unknown or unpermitted calls are refused without running.
+- Per call: argument validation, timeout (`CHAT_TOOL_TIMEOUT_SECONDS`), one retry on source failures, a `chat.tool_call` audit event whatever the outcome, plus one `chat.message` event per answer. Tool rounds are capped (`CHAT_MAX_TOOL_ROUNDS`), then an answer is forced.
+- Citations: `[n]` markers are checked against the passages retrieved in that turn; unknown numbers are removed, and model-written links are reduced to plain text.
+- Frontend Assistant page: conversation history, tool trail, citation markers that jump to their source, ticket IDs that open the ticket sheet (only IDs a tool returned), stop and retry, and a waiting indicator with rotating status phrases and elapsed time.
+- Tests: 27 backend unit tests with a scripted model for the controls, and 3 opt-in tests against the real `qwen2.5:3b` (`pytest -m ollama -s`).
+- Finding: Ollama 0.33 silently drops a tool call when two tool names share a leading word (`search_tickets` / `search_knowledge`). Tools are named so that each starts with a different word, and a unit test enforces it.
+- Deferred: the assets tool, until an asset source (CMDB or similar) is available.
 
 **Goal:** Let users ask questions in natural language with controlled LLM tool use.
 
@@ -351,4 +419,4 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Recommended next action
 
-Start Phase 2: create FastAPI settings and health endpoints, then add the Next.js application shell and typed API client.
+Start Phase 8 (frontend product experience). On CPU, `qwen2.5:3b` takes roughly 10–100 s per answer; consider a GPU host or streaming responses before the pilot. Replace the sample PDFs when the organisation provides documents. Connect company OIDC (Phase 4) and the Freshservice sandbox (Phase 5) when access arrives; see `docs/DEFERRED_COMPANY_INTEGRATION_CHECKLIST.md`.

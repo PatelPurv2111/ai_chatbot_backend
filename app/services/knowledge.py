@@ -1,0 +1,156 @@
+"""Access-filtered hybrid search over imported knowledge, with citations."""
+
+import uuid
+
+from fastapi import Depends
+
+from app.core.authorization import CurrentUser
+from app.core.config import Settings, get_settings
+from app.rag.citations.snippets import SNIPPET_LENGTH, query_terms, snippet
+from app.rag.embeddings.dense import Embedder, get_sentence_transformer_embedder
+from app.rag.reranking.reranker import (
+    NoopReranker,
+    Reranker,
+    get_cross_encoder_reranker,
+)
+from app.rag.retrieval.access import can_read, qdrant_filter
+from app.rag.retrieval.store import KnowledgeStore, get_qdrant_client
+from app.repositories.knowledge import DocumentRepository, SqlDocumentRepository
+from app.schemas.knowledge import (
+    Citation,
+    KnowledgeDocumentOut,
+    KnowledgeSearchResponse,
+    KnowledgeSearchResult,
+)
+
+
+class KnowledgeUnavailable(Exception):
+    """Qdrant or the embedding model failed. Details are logged, never returned."""
+
+
+class KnowledgeService:
+    def __init__(
+        self,
+        store: KnowledgeStore,
+        embedder: Embedder,
+        reranker: Reranker,
+        repository: DocumentRepository,
+        min_similarity: float | None = None,
+    ) -> None:
+        self._store = store
+        self._min_similarity = min_similarity
+        self._embedder = embedder
+        self._reranker = reranker
+        self._repository = repository
+
+    async def search(
+        self,
+        user: CurrentUser,
+        query: str,
+        limit: int,
+        snippet_length: int = SNIPPET_LENGTH,
+    ) -> KnowledgeSearchResponse:
+        try:
+            [dense] = await self._embedder.embed([query])
+            candidates = await self._store.hybrid_search(
+                dense, query, qdrant_filter(user), limit, self._min_similarity
+            )
+        except Exception as exc:
+            raise KnowledgeUnavailable(f"{type(exc).__name__}: {exc}") from exc
+        # Defence in depth: never return a chunk the policy would deny, even if the
+        # Qdrant filter were wrong.
+        allowed = [
+            result
+            for result in candidates
+            if can_read(
+                user,
+                result.chunk.customer_id,
+                result.chunk.site_id,
+                result.chunk.classification,
+            )
+        ]
+        ranked = (await self._reranker.rerank(query, allowed))[:limit]
+        terms = query_terms(query)
+        return KnowledgeSearchResponse(
+            query=query,
+            terms=terms,
+            results=[
+                KnowledgeSearchResult(
+                    citation=Citation(
+                        document_id=uuid.UUID(result.chunk.document_id),
+                        title=result.chunk.title,
+                        version=result.chunk.version,
+                        page=result.chunk.page,
+                        section=result.chunk.section,
+                    ),
+                    snippet=snippet(result.chunk.text, terms, snippet_length),
+                    score=round(result.score, 4),
+                    classification=result.chunk.classification,
+                )
+                for result in ranked
+            ],
+        )
+
+    async def documents(self, user: CurrentUser) -> list[KnowledgeDocumentOut]:
+        return [
+            KnowledgeDocumentOut(
+                id=record.id,
+                title=record.title,
+                file_name=record.file_name,
+                version=record.version,
+                status=record.status,
+                classification=record.classification,
+                customer_id=record.customer_id,
+                site_id=record.site_id,
+                owner=record.owner,
+                page_count=record.page_count,
+                chunk_count=record.chunk_count,
+                updated_at=record.updated_at,
+                error=record.error,
+            )
+            for record in await self._repository.visible()
+            if can_read(user, record.customer_id, record.site_id, record.classification)
+        ]
+
+
+def get_embedder(settings: Settings = Depends(get_settings)) -> Embedder:
+    return get_sentence_transformer_embedder(
+        settings.embedding_model,
+        settings.embedding_device,
+        settings.embedding_batch_size,
+        settings.embedding_local_files_only,
+    )
+
+
+def get_reranker(settings: Settings = Depends(get_settings)) -> Reranker:
+    if not settings.reranker_model:  # unset or empty in .env
+        return NoopReranker()
+    return get_cross_encoder_reranker(
+        settings.reranker_model,
+        settings.embedding_device,
+        settings.embedding_local_files_only,
+    )
+
+
+def get_knowledge_store(settings: Settings = Depends(get_settings)) -> KnowledgeStore:
+    return KnowledgeStore(
+        get_qdrant_client(settings.qdrant_url), settings.knowledge_collection
+    )
+
+
+def get_document_repository(
+    settings: Settings = Depends(get_settings),
+) -> DocumentRepository:
+    return SqlDocumentRepository(settings.database_url)
+
+
+def get_knowledge_service(
+    store: KnowledgeStore = Depends(get_knowledge_store),
+    embedder: Embedder = Depends(get_embedder),
+    reranker: Reranker = Depends(get_reranker),
+    repository: DocumentRepository = Depends(get_document_repository),
+    settings: Settings = Depends(get_settings),
+) -> KnowledgeService:
+    return KnowledgeService(
+        store, embedder, reranker, repository, settings.knowledge_min_similarity
+    )
