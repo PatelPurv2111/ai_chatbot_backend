@@ -10,6 +10,7 @@ CPU inference is slow: expect roughly 10-60 s per question.
 """
 
 import asyncio
+import json
 from collections.abc import Iterator
 
 import httpx
@@ -113,3 +114,23 @@ def test_real_model_answers_from_knowledge_with_citations(api: TestClient) -> No
     assert answer["citations"], "expected retrieved passages"
     titles = {citation["title"] for citation in answer["citations"]}
     assert "Network Troubleshooting Runbook - North Site" in titles
+
+
+def test_real_model_streams_the_answer(api: TestClient) -> None:
+    with api.stream(
+        "POST",
+        "/api/v1/chat/messages/stream",
+        json={"content": "Which critical tickets are open?"},
+        headers={"X-Development-User": "nikunj"},
+    ) as response:
+        events = [json.loads(line) for line in response.iter_lines() if line]
+
+    kinds = [event["type"] for event in events]
+    print("\n[nikunj] stream events:", kinds[:6], "...", kinds[-1], len(kinds))
+    assert kinds[-1] == "done", events[-1]
+    assert "tool_started" in kinds
+    # Real token streaming: the answer arrives in many small pieces.
+    assert kinds.count("delta") > 5
+    answer = events[-1]["response"]["assistant_message"]["content"]
+    print("  answer:", answer)
+    assert "INC-1035" in answer

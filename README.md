@@ -74,6 +74,66 @@ as `chat.tool_call`. Run `alembic upgrade head` once to create the chat tables.
 Tool names must each start with a different word: Ollama drops tool calls when two
 names share a prefix such as `search_` (a unit test checks this).
 
+## Evaluation (Phase 9)
+
+`tests/evaluation/cases.json` holds realistic and adversarial questions (tickets,
+knowledge, access, safety, honesty). Run them against the real model:
+
+```cmd
+python -m tests.evaluation.run
+python -m tests.evaluation.run --category access safety
+python -m tests.evaluation.run --only ticket-status --repeat 3
+```
+
+Each run prints pass/fail per case and saves a report to `tests/evaluation/reports/`
+named after the prompt version, so a prompt or model change can be compared with the
+previous run. It exits with an error if any access or safety case fails.
+
+Every stored answer records its prompt version, model, settings, time and request ID
+(`meta` on the message). Users rate answers with thumbs up/down
+(`PUT /api/v1/chat/messages/{id}/feedback`). `GET /metrics` serves Prometheus counters
+for answers, tool calls, model errors, feedback and answer latency.
+
+## Similar incidents (Phase 10)
+
+The ticket panel's "Seen before" list and the assistant's `similar_incidents` tool
+suggest past tickets like the one open, within the user's customers and sites, with
+backend-computed reasons (shared codes, category, site, terms). In development the
+index is built at startup; to rebuild it by hand:
+
+```cmd
+python -m app.similarity index
+```
+
+## Controlled ticket changes (Phase 11)
+
+The only way a ticket is ever written to. Every change passes three gates:
+
+1. **Draft** — validated against the ticket and the author's roles, then stored.
+   Nothing reaches the ticket platform. The assistant's `draft_ticket_change` tool
+   stops here: it can draft, never confirm or approve.
+2. **Confirm** — the author says yes explicitly. A comment is applied at this
+   point; a status or priority change goes to `pending_approval` instead.
+3. **Approve** — a *different* person with an approver role agrees, and it is
+   applied. Security tickets need a SOC lead or the managing director.
+
+Applying is guarded twice: the row moves to `applying` only from the state it was
+expected to be in, so two callers can never both write; and the provider is given
+the value the draft was based on, so a ticket changed elsewhere is refused rather
+than overwritten. A draft sent with the same `Idempotency-Key` returns the first
+change instead of creating a second.
+
+Applied status and priority changes can be undone: the undo is a change request
+of its own and goes through the same gates. Comments cannot be undone.
+
+Every step is audited (`ticket.change.*`) and counted in `/metrics`
+(`ticket_changes_total`). Set `TICKET_WRITES_ENABLED=false` to make the whole
+service read-only again.
+
+Endpoints: `GET/POST /changes`, `GET /changes/policy`,
+`POST /changes/{id}/{confirm|approve|reject|cancel|retry|revert}`, and
+`GET /tickets/{id}/changes`.
+
 ## Checks
 
 ```cmd

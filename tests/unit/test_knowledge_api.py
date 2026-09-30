@@ -1,5 +1,7 @@
 import asyncio
+import uuid
 from collections.abc import Iterator
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -137,3 +139,82 @@ def test_search_failure_returns_safe_error(api: TestClient) -> None:
 
     assert response.status_code == 503
     assert "secret" not in response.text
+
+
+# --- Source previews -------------------------------------------------------------
+
+
+def document_id(api: TestClient, user: str, title: str) -> str:
+    items = api.get(DOCUMENTS, headers=as_user(user)).json()["items"]
+    return next(item["id"] for item in items if item["title"] == title)
+
+
+def test_preview_serves_the_indexed_pdf_and_audits_it(
+    api: TestClient, use_settings, audit_log: MemoryAuditRecorder
+) -> None:
+    use_settings(knowledge_base_dir=SAMPLES)
+    doc = document_id(api, "kuldeep", "Network Troubleshooting Runbook - North Site")
+
+    response = api.get(f"{DOCUMENTS}/{doc}/file", headers=as_user("kuldeep"))
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].startswith("inline")
+    assert response.headers["cache-control"] == "private, no-store"
+    assert response.content.startswith(b"%PDF")
+    event = audit_log.events[-1]
+    assert (event.event_type, event.outcome, event.resource_id) == (
+        "knowledge.document.view",
+        "success",
+        doc,
+    )
+
+
+def test_preview_applies_the_same_access_rules_as_search(
+    api: TestClient, use_settings, audit_log: MemoryAuditRecorder
+) -> None:
+    use_settings(knowledge_base_dir=SAMPLES)
+    north = document_id(api, "kuldeep", "Network Troubleshooting Runbook - North Site")
+    siem = document_id(api, "rohan", "SIEM Alert Triage Playbook")
+
+    other_customer = api.get(f"{DOCUMENTS}/{north}/file", headers=as_user("rohan"))
+    # Aastha (support) shares the customer but may not read restricted documents.
+    restricted = api.get(f"{DOCUMENTS}/{siem}/file", headers=as_user("aastha"))
+    missing = api.get(f"{DOCUMENTS}/{uuid.uuid4()}/file", headers=as_user("rohan"))
+
+    assert other_customer.status_code == restricted.status_code == 404
+    assert other_customer.json() == missing.json()
+    assert audit_log.events[-1].outcome == "denied"
+
+
+def test_preview_refuses_a_pdf_changed_since_indexing(
+    api: TestClient, use_settings, harness: KnowledgeHarness, tmp_path
+) -> None:
+    doc = document_id(api, "kuldeep", "Network Troubleshooting Runbook - North Site")
+    record = harness.repository.rows[uuid.UUID(doc)]
+    copy = tmp_path / record.file_name
+    copy.parent.mkdir(parents=True)
+    copy.write_bytes((SAMPLES / record.file_name).read_bytes() + b"\n% edited")
+    use_settings(knowledge_base_dir=tmp_path)
+
+    response = api.get(f"{DOCUMENTS}/{doc}/file", headers=as_user("kuldeep"))
+
+    assert response.status_code == 409
+
+
+def test_preview_never_leaves_the_knowledge_folder(
+    api: TestClient, use_settings, harness: KnowledgeHarness, tmp_path
+) -> None:
+    doc = document_id(api, "kuldeep", "Network Troubleshooting Runbook - North Site")
+    record = harness.repository.rows[uuid.UUID(doc)]
+    outside = tmp_path / "outside.pdf"
+    outside.write_bytes(b"%PDF secret")
+    harness.repository.rows[record.id] = replace(record, file_name="../outside.pdf")
+    try:
+        use_settings(knowledge_base_dir=tmp_path / "base")
+        (tmp_path / "base").mkdir()
+        response = api.get(f"{DOCUMENTS}/{doc}/file", headers=as_user("kuldeep"))
+    finally:
+        harness.repository.rows[record.id] = record
+
+    assert response.status_code == 404

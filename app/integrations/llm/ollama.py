@@ -7,7 +7,7 @@ to the server's default context window.
 
 import json
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import httpx
@@ -47,6 +47,29 @@ def tool_schema(tool: ToolSpec) -> dict[str, Any]:
     }
 
 
+def _calls(message: dict[str, Any]) -> tuple[ToolCall, ...]:
+    return tuple(
+        ToolCall(
+            id=f"call_{uuid.uuid4().hex[:12]}",
+            name=str(call["function"]["name"]),
+            arguments=call["function"].get("arguments") or {},
+        )
+        for call in message.get("tool_calls") or ()
+    )
+
+
+def _chunk(line: str) -> dict[str, Any]:
+    try:
+        chunk = json.loads(line)
+    except json.JSONDecodeError as exc:
+        raise ChatModelError("Ollama returned invalid JSON") from exc
+    if not isinstance(chunk, dict):
+        raise ChatModelError("Ollama returned an unexpected stream chunk")
+    if "error" in chunk:
+        raise ChatModelError(f"Ollama error: {str(chunk['error'])[:300]}")
+    return chunk
+
+
 class OllamaChatModel:
     def __init__(
         self,
@@ -64,33 +87,80 @@ class OllamaChatModel:
         self._options = {"num_ctx": context_tokens, "temperature": temperature}
         self._transport = transport
 
-    async def complete(
-        self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]
-    ) -> ModelReply:
+    def _payload(
+        self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec], stream: bool
+    ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": self.name,
             "messages": [_message(message) for message in messages],
-            "stream": False,
+            "stream": stream,
             "options": self._options,
         }
         if tools:
             payload["tools"] = [tool_schema(tool) for tool in tools]
-        body = await self._post(payload)
+        return payload
+
+    async def complete(
+        self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]
+    ) -> ModelReply:
+        body = await self._post(self._payload(messages, tools, stream=False))
         try:
             message = body["message"]
-            calls = tuple(
-                ToolCall(
-                    id=f"call_{uuid.uuid4().hex[:12]}",
-                    name=str(call["function"]["name"]),
-                    arguments=call["function"].get("arguments") or {},
-                )
-                for call in message.get("tool_calls") or ()
-            )
             return ModelReply(
-                content=str(message.get("content") or ""), tool_calls=calls
+                content=str(message.get("content") or ""),
+                tool_calls=_calls(message),
             )
-        except (KeyError, TypeError) as exc:
+        except (KeyError, TypeError, AttributeError) as exc:
             raise ChatModelError(f"Unexpected Ollama response: {exc}") from exc
+
+    async def stream(
+        self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]
+    ) -> AsyncIterator[str | ModelReply]:
+        payload = self._payload(messages, tools, stream=True)
+        last_error: Exception | None = None
+        async with httpx.AsyncClient(
+            timeout=self._timeout, transport=self._transport
+        ) as client:
+            for _ in range(ATTEMPTS):
+                started = False
+                try:
+                    async with client.stream(
+                        "POST", self._url, json=payload
+                    ) as response:
+                        if response.status_code >= 500:
+                            last_error = ChatModelError(
+                                f"Ollama returned {response.status_code}"
+                            )
+                            continue
+                        if response.status_code != 200:
+                            detail = (await response.aread())[:300]
+                            raise ChatModelError(
+                                f"Ollama returned {response.status_code}: {detail!r}"
+                            )
+                        content: list[str] = []
+                        calls: list[ToolCall] = []
+                        async for line in response.aiter_lines():
+                            if not line.strip():
+                                continue
+                            chunk = _chunk(line)
+                            message = chunk.get("message") or {}
+                            if text := message.get("content"):
+                                started = True
+                                content.append(str(text))
+                                yield str(text)
+                            calls.extend(_calls(message))
+                            if chunk.get("done"):
+                                break
+                        yield ModelReply("".join(content), tuple(calls))
+                        return
+                except httpx.TimeoutException as exc:
+                    raise ChatModelError("Ollama request timed out") from exc
+                except httpx.TransportError as exc:
+                    # Retrying after text was sent would repeat it on screen.
+                    if started:
+                        raise ChatModelError(f"Ollama stream broke: {exc}") from exc
+                    last_error = exc
+        raise ChatModelError(f"Ollama unavailable: {last_error}")
 
     async def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
         last_error: Exception | None = None

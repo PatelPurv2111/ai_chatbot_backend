@@ -7,16 +7,25 @@ user's* identity, so a tool can never see more than that user could.
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import CurrentUser
-from app.core.roles import KNOWLEDGE_READ_ROLES, TICKET_READ_ROLES
+from app.core.roles import (
+    KNOWLEDGE_READ_ROLES,
+    TICKET_DRAFT_ROLES,
+    TICKET_READ_ROLES,
+)
+from app.domain.changes.policy import COMMENT_MAX_LENGTH, POLICIES, REASON_MAX_LENGTH
 from app.domain.chat.model import ToolSpec
+from app.schemas.changes import ChangeDraftIn
 from app.schemas.chat import ChatCitation, ToolStatus
 from app.schemas.tickets import Ticket, TicketFilters
+from app.services.changes import ChangeService
 from app.services.knowledge import KnowledgeService
+from app.services.similar import SimilarIncidentService, SimilarUnavailable
 from app.services.tickets import TicketNotAccessible, TicketService
 
 # Longer than the citation-card snippet: the model answers from this text.
@@ -50,6 +59,8 @@ class ToolContext:
     tickets: TicketService | None
     knowledge: KnowledgeService | None
     sources: SourceBook
+    similar: SimilarIncidentService | None = None
+    changes: ChangeService | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +72,8 @@ class ToolOutcome:
     ticket_ids: list[str] = field(default_factory=list)
     # Extra audit fields, e.g. the customer of a viewed ticket.
     audit: dict[str, Any] = field(default_factory=dict)
+    # A change the assistant drafted, for the UI to show as a pending card.
+    change_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +83,8 @@ class ChatTool:
     description: str
     arguments: type[BaseModel]
     roles: tuple[str, ...]
-    needs: str  # "tickets" or "knowledge": the service that must be available
+    # The service that must be available: "tickets", "knowledge" or "similar".
+    needs: str
     run: Callable[[ToolContext, Any], Awaitable[ToolOutcome]]
 
     def spec(self) -> ToolSpec:
@@ -81,8 +95,15 @@ class ChatTool:
         return ToolSpec(self.name, self.description, schema)
 
     def available_to(self, context: ToolContext) -> bool:
-        service = context.tickets if self.needs == "tickets" else context.knowledge
-        return service is not None and bool(context.user.roles & set(self.roles))
+        services = {
+            "tickets": context.tickets,
+            "knowledge": context.knowledge,
+            "similar": context.similar,
+            "changes": context.changes,
+        }
+        return services[self.needs] is not None and bool(
+            context.user.roles & set(self.roles)
+        )
 
 
 class Strict(BaseModel):
@@ -139,6 +160,7 @@ def _ticket_brief(ticket: Ticket) -> dict[str, Any]:
         "priority": ticket.priority,
         "customer_id": ticket.customer_id,
         "site_id": ticket.site_id,
+        "requester": ticket.requester,
         "updated_at": ticket.updated_at.isoformat(),
     }
 
@@ -262,6 +284,114 @@ async def search_knowledge(
     )
 
 
+async def similar_incidents(context: ToolContext, args: TicketArgs) -> ToolOutcome:
+    assert context.similar is not None
+    try:
+        result = await context.similar.similar(context.user, args.ticket_id, 3)
+    except TicketNotAccessible:
+        return ToolOutcome("not_found", {"error": NOT_FOUND}, "Ticket not found")
+    except SimilarUnavailable:
+        return ToolOutcome(
+            "error",
+            {"error": "Similar-incident search is temporarily unavailable."},
+            "Source unavailable",
+        )
+    ids = [item.ticket.id for item in result.items]
+    return ToolOutcome(
+        status="ok",
+        data={
+            "ticket_id": result.ticket_id,
+            "similar": [
+                {
+                    "id": item.ticket.id,
+                    "subject": item.ticket.subject,
+                    "status": item.ticket.status,
+                    "what_happened": item.ticket.summary,
+                    "confidence": item.confidence,
+                    "why_similar": item.reasons,
+                }
+                for item in result.items
+            ],
+        }
+        if ids
+        else {
+            "similar": [],
+            "note": "No similar past tickets within the user's access.",
+        },
+        summary=f"Found {_plural(len(ids), 'similar ticket')}",
+        ticket_ids=[result.ticket_id, *ids],
+        audit={"returned_ids": ids},
+    )
+
+
+class DraftChangeArgs(Strict):
+    ticket_id: str = TicketIdField
+    action: Literal["add_comment", "set_status", "set_priority"] = Field(
+        description=(
+            "add_comment to add a work note, set_status to move the ticket, "
+            "set_priority to change its priority."
+        )
+    )
+    value: str = Field(
+        min_length=1,
+        max_length=COMMENT_MAX_LENGTH,
+        description=(
+            "The comment text, or the exact new status (Open, In progress, "
+            "Resolved) or priority (Critical, High, Medium, Low)."
+        ),
+    )
+    reason: str | None = Field(
+        default=None,
+        max_length=REASON_MAX_LENGTH,
+        description="Why the change is needed. Required for status and priority.",
+    )
+
+
+async def draft_ticket_change(
+    context: ToolContext, args: DraftChangeArgs
+) -> ToolOutcome:
+    """Write down a proposed change. The assistant never confirms or applies it."""
+    assert context.changes is not None
+    try:
+        record, _ = await context.changes.draft(
+            context.user,
+            ChangeDraftIn(
+                ticket_id=args.ticket_id,
+                action=args.action,
+                value=args.value,
+                reason=args.reason,
+            ),
+            idempotency_key=None,
+            via="assistant",
+        )
+    except HTTPException as exc:
+        # Refusals (no access, wrong role, bad value) are told to the model plainly
+        # so it can explain them, never retried around.
+        return ToolOutcome("error", {"error": str(exc.detail)}, "Change not drafted")
+    needs_approval = POLICIES[record.action].requires_approval
+    waiting = (
+        "The user must confirm it, and then another person must approve it."
+        if needs_approval
+        else "The user must confirm it."
+    )
+    return ToolOutcome(
+        status="ok",
+        data={
+            "drafted": True,
+            "change_id": str(record.id),
+            "ticket_id": record.ticket_id,
+            "action": record.action,
+            "value": record.value,
+            "previous_value": record.previous_value,
+            "nothing_changed_yet": waiting,
+        },
+        summary=f"Drafted a change to {record.ticket_id}",
+        ticket_ids=[record.ticket_id],
+        audit={"change_id": str(record.id), "action": record.action},
+        change_id=str(record.id),
+    )
+
+
 # Each name starts with a different word. Ollama's tool-call parser (0.33) drops
 # the model's call when two tool names share a leading word such as "search_".
 TOOLS: tuple[ChatTool, ...] = (
@@ -294,6 +424,32 @@ TOOLS: tuple[ChatTool, ...] = (
         roles=TICKET_READ_ROLES,
         needs="tickets",
         run=read_ticket_comments,
+    ),
+    ChatTool(
+        name="similar_incidents",
+        label="Find similar incidents",
+        description=(
+            "Find past tickets similar to one ticket, with how they were resolved and "
+            "why they match. Use for 'have we seen this before' questions."
+        ),
+        arguments=TicketArgs,
+        roles=TICKET_READ_ROLES,
+        needs="similar",
+        run=similar_incidents,
+    ),
+    ChatTool(
+        name="draft_ticket_change",
+        label="Draft a ticket change",
+        description=(
+            "Write down a proposed change to a ticket: a comment, a new status or a "
+            "new priority. This only drafts it. Nothing is changed until the user "
+            "confirms it in the app, and status and priority also need a second "
+            "person's approval. Use only when the user clearly asks for the change."
+        ),
+        arguments=DraftChangeArgs,
+        roles=TICKET_DRAFT_ROLES,
+        needs="changes",
+        run=draft_ticket_change,
     ),
     ChatTool(
         name="search_knowledge",

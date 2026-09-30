@@ -44,10 +44,31 @@ async def check_dependencies(settings: Settings) -> dict[str, dict[str, str]]:
         except Exception:
             return name, "unavailable"
 
-    results = await asyncio.gather(
+    async def ollama() -> list[tuple[str, str]]:
+        """Ollama itself, and whether the configured chat model is pulled."""
+        try:
+            async with httpx.AsyncClient(timeout=2) as client:
+                response = await client.get(
+                    settings.ollama_url.rstrip("/") + "/api/tags"
+                )
+            response.raise_for_status()
+            names = {model.get("name") for model in response.json().get("models", [])}
+        except Exception:
+            return [("ollama", "unavailable")]
+        if settings.llm_provider != "ollama":
+            return [("ollama", "ok")]
+        return [
+            ("ollama", "ok"),
+            ("chat_model", "ok" if settings.llm_model in names else "missing"),
+        ]
+
+    *results, ollama_results = await asyncio.gather(
         postgres(),
         redis_service(),
         http_service("qdrant", settings.qdrant_url.rstrip("/") + "/readyz"),
-        http_service("ollama", settings.ollama_url.rstrip("/") + "/api/tags"),
+        ollama(),
     )
-    return {name: {"status": service_status} for name, service_status in results}
+    return {
+        name: {"status": service_status}
+        for name, service_status in [*results, *ollama_results]
+    }

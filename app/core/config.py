@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -55,6 +56,8 @@ class Settings(BaseSettings):
     # Optional cross-encoder (e.g. "BAAI/bge-reranker-v2-m3"); None keeps RRF order.
     reranker_model: str | None = None
 
+    # Folder the import reads from; previews serve the indexed PDFs from here.
+    knowledge_base_dir: Path = Path("knowledge_base")
     knowledge_collection: str = "knowledge_chunks"
     knowledge_chunk_size: int = 900
     knowledge_chunk_overlap: int = 150
@@ -66,6 +69,22 @@ class Settings(BaseSettings):
     embedding_warmup: bool = True
 
     ticket_provider: str = "development"
+
+    # Phase 11: controlled ticket changes. Switch off to make every ticket read-only.
+    ticket_writes_enabled: bool = True
+    # A change waiting for approval expires after this long and must be drafted again.
+    ticket_change_approval_hours: int = 72
+    # Applying a change is retried by hand at most this many times.
+    ticket_change_max_attempts: int = 3
+
+    similar_collection: str = "ticket_similarity"
+    # BGE-M3 cosine similarity between two tickets' text. Below the minimum a
+    # ticket is not suggested at all; the other two set the confidence label.
+    similar_min_score: float = 0.5
+    similar_medium_score: float = 0.62
+    similar_high_score: float = 0.75
+    # Build or refresh the index in the background at startup (development data).
+    similar_index_on_startup: bool = True
 
     @property
     def is_development(self) -> bool:

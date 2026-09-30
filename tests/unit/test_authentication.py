@@ -96,7 +96,12 @@ def test_valid_token_is_accepted_and_tenant_scoped(client: TestClient) -> None:
     response = client.get(TICKETS, headers=bearer(make_token()))
 
     assert response.status_code == 200
-    assert [item["id"] for item in response.json()["items"]] == ["INC-1035"]
+    # Current ticket first, then the tenant's resolved history.
+    assert [item["id"] for item in response.json()["items"]] == [
+        "INC-1035",
+        "INC-0975",
+        "INC-0933",
+    ]
 
 
 @pytest.mark.usefixtures("oidc")

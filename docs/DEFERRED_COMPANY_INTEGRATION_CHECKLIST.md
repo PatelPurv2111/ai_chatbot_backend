@@ -48,6 +48,28 @@ approved secret manager or local `.env` file, which is ignored by Git.
 - Re-check `KNOWLEDGE_MIN_SIMILARITY` (0.42, measured on the samples) with real questions.
 - Decide document retention and who may run imports in production.
 
+## Phase 11 — Enable controlled ticket writes
+
+Keep `TICKET_WRITES_ENABLED=false` in production until every point below is agreed.
+
+- Confirm which roles may request a ticket change, and which may approve someone
+  else's; update `TICKET_DRAFT_ROLES`, `TICKET_APPROVER_ROLES` and
+  `SECURITY_TICKET_APPROVER_ROLES` in `app/core/roles.py`.
+- Confirm the real status and priority names, and which transitions are allowed;
+  update `STATUSES` and `PRIORITIES` in `app/domain/changes/policy.py`.
+- Confirm whether a comment written by this service must be a public reply or a
+  private work note, and which account it is written as.
+- Obtain a write-scoped API credential, separate from the read-only one.
+- Implement `TicketWriter` (`app/domain/tickets/provider.py`) in the Freshservice
+  adapter: it must refuse with `TicketChangedElsewhere` when the ticket has moved
+  on since the draft, rather than overwriting it.
+- Confirm whether the platform supports its own idempotency key, and pass the
+  change ID through if so.
+- Agree the approval window (`TICKET_CHANGE_APPROVAL_HOURS`, 72 by default) and
+  who is accountable for changes this service applies.
+- Test in the sandbox: the second-person rule, a resent draft, a ticket changed in
+  the platform between draft and approval, and a failed write.
+
 ## Local work already complete
 
 - Development-only users, roles, customers, sites, and tickets are available for safe local testing.
@@ -56,8 +78,13 @@ approved secret manager or local `.env` file, which is ignored by Git.
 - OIDC bearer-token validation is wired into every protected endpoint; setting `OIDC_ISSUER` and `OIDC_AUDIENCE` is all that is needed on the backend. Map the official role names in `app/core/roles.py` once confirmed.
 - Ticket access audit records are written to the append-only `audit_events` table.
 - The ticket provider interface is in `app/domain/tickets/provider.py`; the Freshservice adapter plugs in there and is selected with `TICKET_PROVIDER`.
+- Controlled ticket changes (draft, confirm, two-person approval, idempotent
+  apply, undo and full audit) work end to end against the development provider;
+  only the `TicketWriter` half of the real adapter is missing.
 - Frontend login is still to be built: replace `NEXT_PUBLIC_DEV_USER` with the OIDC bearer token.
 
 ## When access becomes available
 
-Complete the Phase 0 decisions first, then connect OIDC/MFA (Phase 4), and finally connect the ticket sandbox (Phase 5). Validate each connection in the sandbox before any production access is considered.
+Complete the Phase 0 decisions first, then connect OIDC/MFA (Phase 4), then the
+read-only ticket sandbox (Phase 5), and only then enable writes (Phase 11).
+Validate each connection in the sandbox before any production access is considered.

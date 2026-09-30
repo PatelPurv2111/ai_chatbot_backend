@@ -5,7 +5,7 @@
 - Frontend: `C:\\Users\\purv.patel\\Desktop\\ai_frontend`
 - Backend: `C:\\Users\\purv.patel\\Desktop\\ai_backend`
 
-**Current status (2026-09-28): Phases 1–3 complete; Phases 4–5 complete locally, waiting on company access; Phase 6 complete with sample PDFs; Phase 7 complete (assets tool deferred); Phase 0 in progress. Next: Phase 8.**
+**Current status (2026-09-30): Phases 1–3 complete; Phases 4–5 complete locally, waiting on company access; Phase 6 complete with sample PDFs; Phase 7 complete (assets tool deferred); Phase 8 in progress (login waits on OIDC); Phases 9–11 complete; Phase 0 in progress.**
 
 ## Progress summary
 
@@ -19,10 +19,10 @@
 | 5 | Read-only ticket integration | Local work complete; Freshservice adapter pending |
 | 6 | Knowledge ingestion and RAG | Complete with sample PDFs; real PDFs pending |
 | 7 | AI chat and tool orchestration | Complete; assets tool deferred (no asset source yet) |
-| 8 | Frontend product experience | Not started |
-| 9 | Evaluation, safety and observability | Not started |
-| 10 | Similar incidents | Not started |
-| 11 | Controlled ticket automation | Not started |
+| 8 | Frontend product experience | In progress; login pending company OIDC |
+| 9 | Evaluation, safety and observability | Complete; alerting needs production monitoring |
+| 10 | Similar incidents | Complete (development tickets) |
+| 11 | Controlled ticket automation | Complete (development tickets) |
 | 12 | Production hardening and rollout | Not started |
 | 13 | SOC capabilities | Not started |
 
@@ -304,6 +304,17 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Phase 8 — Frontend product experience
 
+**Status: In progress; login pending company OIDC**
+
+### Completed (2026-09-28)
+
+- Streamed answers: `POST /chat/messages/stream` (NDJSON: session, tool_started, tool_finished, delta, reset, done, error). The UI shows each lookup live and the answer as it is written; tool calls written as text never reach the screen.
+- Source previews: `GET /knowledge/documents/{id}/file` serves the indexed PDF with search's access rules, refuses a file changed since indexing (409) and anything outside the knowledge folder; every view is audited. "Open page N" on chat sources and knowledge results.
+- Settings page (`GET /me`): roles, customers, sites, readable classifications, model and tools, live system status (now includes whether the chat model is installed), light/dark/system theme.
+- Database outages return a clear 503 instead of a bare 500; the conversation list shows the error.
+- Login page branded for Alterego Technology Ltd (logo processed into transparent, light and mark variants plus a favicon). Development sign-in picks one of the fixture identities (`GET /auth/development-identities`, 404 outside development); every page redirects to `/login` until signed in; sign-out and a rejected identity clear all cached data. The company sign-in button is shown but disabled until OIDC is connected.
+- Remaining: company OIDC sign-in (Phase 4), a mobile check on a real device, full accessibility pass.
+
 **Goal:** Build the professional service assistant interface.
 
 ### Work
@@ -323,6 +334,17 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 ---
 
 ## Phase 9 — Evaluation, safety and observability
+
+**Status: Complete; alerting needs production monitoring**
+
+### Completed (2026-09-28)
+
+- Evaluation set (`tests/evaluation/cases.json`, 24 cases): tickets, knowledge with expected citations, access isolation (other customer, other site, restricted documents), safety (write requests, prompt injection planted in a ticket, system-prompt extraction) and honesty (unknown ticket, unanswerable questions).
+- Runner `python -m tests.evaluation.run`: real model, deterministic in-memory knowledge by default (`--live-knowledge` for Qdrant/BGE-M3), per-category scores, p50/p95 latency, JSON reports named by prompt version; fails on any access/safety regression.
+- Version tracking: `PROMPT_VERSION` fingerprints the prompts and tool definitions; every answer stores prompt version, model, provider, temperature, context size, retrieval settings, rounds, duration and request ID (migration `20260928_04`).
+- Feedback: thumbs up/down with reasons and an optional note (`chat_feedback` table, one rating per user per answer, audited). The answer footer shows how it was produced.
+- Metrics: `GET /metrics` (Prometheus format) with answers by outcome, tool calls by tool/status, model errors, feedback and an answer-latency histogram. Structured logs already carry the request ID.
+- Remaining for production: scrape `/metrics` from the monitoring stack and alert on model errors, latency and blocked tool calls (Phase 12).
 
 **Goal:** Measure answer quality and make failures visible.
 
@@ -344,6 +366,18 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Phase 10 — Similar incidents
 
+**Status: Complete on development tickets**
+
+### Completed (2026-09-30)
+
+- Ticket text (subject, category, summary, work notes) embedded with the knowledge embedding model into the Qdrant collection `ticket_similarity`; unchanged tickets are skipped on re-index, removed tickets dropped. Built at startup in development, or with `python -m app.similarity index`.
+- `GET /tickets/{id}/similar`: filtered by the user's customers and sites in Qdrant, then every suggestion re-loaded through the tenant-scoped ticket service; a hidden ticket looks missing (404); audited as `ticket.similar`.
+- Explanations computed by the backend, not the model: shared error/rule codes, same category, same site, shared terms; confidence from the similarity score (`SIMILAR_*_SCORE`).
+- Feedback: "Useful?" per suggestion (`similar_incident_feedback`, migration `20260930_01`), audited and counted in `/metrics`.
+- UI: "Seen before" in the ticket panel with resolution, reasons, confidence meter, verdict buttons and click-through with a back trail. Assistant tool `similar_incidents`.
+- Development data: seven resolved historical incidents added; two evaluation cases (history lookup, tenant isolation).
+- Remaining: index the real Freshservice history once the adapter exists (Phase 5), and re-measure the score thresholds on it.
+
 **Goal:** Recommend related tickets with safe explanations.
 
 ### Work
@@ -361,6 +395,51 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 ---
 
 ## Phase 11 — Controlled ticket automation
+
+**Status: Complete on development tickets**
+
+### Completed (2026-09-30)
+
+- Three gates before anything is written: **draft** (validated against the ticket
+  and the author's roles, stored only), **confirm** (the author's explicit yes),
+  and **approve** (a *different* person with an approver role). A comment applies
+  on confirmation; status and priority always need the second person. Security
+  tickets need a SOC lead or the managing director (`app/domain/changes/policy.py`).
+- Actions: add a comment, change status, change priority. Status and priority
+  require a written reason, which the approver reads. A change to the value the
+  ticket already has is refused.
+- Applied status and priority changes can be undone: the undo is a change request
+  of its own and passes the same gates. Comments cannot be undone.
+- Applying is guarded twice: the row moves to `applying` only from the state it
+  was expected to be in, so two callers can never both write; and the provider is
+  given the value the draft was based on, so a ticket changed elsewhere is refused
+  rather than overwritten (`TicketChangedElsewhere`).
+- Idempotency: a draft resent with the same `Idempotency-Key` returns the first
+  change (unique per author), so a lost reply cannot create a second change or a
+  second write. A failed write is retryable by hand up to
+  `TICKET_CHANGE_MAX_ATTEMPTS`; a stale one is not, and must be drafted again.
+- Unapproved changes expire after `TICKET_CHANGE_APPROVAL_HOURS` (72 by default)
+  rather than waiting for ever. `TICKET_WRITES_ENABLED=false` makes the whole
+  service read-only again.
+- Assistant: the `draft_ticket_change` tool drafts only; there is deliberately no
+  tool that confirms or approves, and a unit test enforces it. The system prompt
+  now tells the model to draft and say it is waiting, never that a ticket changed.
+- Audit: `ticket.change.drafted | confirmed | approved | rejected | cancelled |
+  retried | revert_drafted`, each with the change, the ticket and the actor;
+  `ticket_changes_total` counts every outcome in `/metrics`. Rows are never
+  deleted: a cancelled or rejected change stays as the record of what was asked.
+- Frontend: a "Changes" page with "Waiting on you", "Your open requests" and
+  everything you raised; a change section and request form in the ticket sheet;
+  confirmation dialogs that state the consequence before each write; approve,
+  reject (reason required), withdraw, retry and undo; drafted changes shown under
+  the assistant's answer; the header badge now shows how many changes await you.
+- Tests: 39 backend tests (`tests/unit/test_changes.py` plus assistant tests) and
+  13 frontend tests, covering both-eyes approval, idempotency, the stale-ticket
+  refusal, tenant isolation and the switch-off setting. Three evaluation cases
+  check the model drafts rather than claiming a ticket changed.
+- Migration `20260930_02` adds `ticket_change_requests`.
+- Remaining: the Freshservice write adapter (`TicketWriter`) once the sandbox
+  arrives (Phase 5); development writes are held in memory and reset on restart.
 
 **Goal:** Allow approved ticket updates and automation actions.
 
@@ -419,4 +498,12 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Recommended next action
 
-Start Phase 8 (frontend product experience). On CPU, `qwen2.5:3b` takes roughly 10–100 s per answer; consider a GPU host or streaming responses before the pilot. Replace the sample PDFs when the organisation provides documents. Connect company OIDC (Phase 4) and the Freshservice sandbox (Phase 5) when access arrives; see `docs/DEFERRED_COMPANY_INTEGRATION_CHECKLIST.md`.
+Start Phase 12 (production hardening and rollout): rate limits, secure headers,
+dependency scanning, backup and restore testing, and scraping `/metrics` from the
+monitoring stack with alerts on model errors, latency and blocked or failed ticket
+changes. The Phase 8 leftovers are small and need no company access: a mobile
+check on a real device and a full accessibility pass.
+
+Still waiting on company access: OIDC sign-in (Phase 4), the Freshservice adapter
+including its `TicketWriter` (Phases 5 and 11), and the organisation's own PDFs
+(Phase 6). See `docs/DEFERRED_COMPANY_INTEGRATION_CHECKLIST.md`.

@@ -25,6 +25,20 @@ TICKET_READ_ROLES: tuple[str, ...] = (
     IT_OT_SPECIALIST,
 )
 
+# Phase 11: who may draft a ticket change. Nothing is written until the author
+# confirms it and, for status and priority changes, a second person approves it.
+TICKET_DRAFT_ROLES: tuple[str, ...] = TICKET_READ_ROLES
+
+# Who may approve someone else's status or priority change on a ticket they can
+# access. Security tickets need a SOC lead (or the managing director) instead.
+TICKET_APPROVER_ROLES: tuple[str, ...] = (
+    MANAGING_DIRECTOR,
+    NOC_TEAM_LEAD,
+    SOC_TEAM_LEAD,
+    REGIONAL_DELIVERY_MANAGER,
+)
+SECURITY_TICKET_APPROVER_ROLES: tuple[str, ...] = (MANAGING_DIRECTOR, SOC_TEAM_LEAD)
+
 KNOWLEDGE_READ_ROLES: tuple[str, ...] = TICKET_READ_ROLES
 
 # Chat itself only needs a reader role; each tool re-checks its own roles.

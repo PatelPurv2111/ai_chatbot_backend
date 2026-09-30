@@ -1,6 +1,8 @@
 """Access-filtered hybrid search over imported knowledge, with citations."""
 
+import hashlib
 import uuid
+from pathlib import Path
 
 from fastapi import Depends
 
@@ -15,7 +17,12 @@ from app.rag.reranking.reranker import (
 )
 from app.rag.retrieval.access import can_read, qdrant_filter
 from app.rag.retrieval.store import KnowledgeStore, get_qdrant_client
-from app.repositories.knowledge import DocumentRepository, SqlDocumentRepository
+from app.repositories.knowledge import (
+    READY,
+    DocumentRecord,
+    DocumentRepository,
+    SqlDocumentRepository,
+)
 from app.schemas.knowledge import (
     Citation,
     KnowledgeDocumentOut,
@@ -26,6 +33,14 @@ from app.schemas.knowledge import (
 
 class KnowledgeUnavailable(Exception):
     """Qdrant or the embedding model failed. Details are logged, never returned."""
+
+
+class DocumentNotAvailable(Exception):
+    """Missing, retired, superseded or not readable by this user (merged on purpose)."""
+
+
+class DocumentChanged(Exception):
+    """The PDF on disk is no longer the version that was indexed and cited."""
 
 
 class KnowledgeService:
@@ -90,6 +105,32 @@ class KnowledgeService:
                 for result in ranked
             ],
         )
+
+    async def document_file(
+        self, user: CurrentUser, document_id: uuid.UUID, base_dir: Path
+    ) -> tuple[DocumentRecord, Path]:
+        """The indexed PDF of a document version the user may read."""
+        record = next(
+            (
+                r
+                for r in await self._repository.visible()
+                if r.id == document_id and r.status == READY
+            ),
+            None,
+        )
+        if record is None or not can_read(
+            user, record.customer_id, record.site_id, record.classification
+        ):
+            raise DocumentNotAvailable(str(document_id))
+        base = base_dir.resolve()
+        path = (base / record.file_name).resolve()
+        # file_name comes from the manifest; never serve anything outside the folder.
+        if not path.is_relative_to(base) or not path.is_file():
+            raise DocumentNotAvailable(str(document_id))
+        with path.open("rb") as handle:
+            if hashlib.file_digest(handle, "sha256").hexdigest() != record.sha256:
+                raise DocumentChanged(record.file_name)
+        return record, path
 
     async def documents(self, user: CurrentUser) -> list[KnowledgeDocumentOut]:
         return [

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -45,3 +46,25 @@ class TicketPage(BaseModel):
 
 class TicketCommentList(BaseModel):
     items: list[TicketComment]
+
+
+class SimilarIncident(BaseModel):
+    ticket: Ticket
+    # Cosine similarity of the two tickets' text, 0-1.
+    score: float
+    confidence: Literal["high", "medium", "low"]
+    # Computed from the tickets, e.g. "Same code: LNK-DOWN-17"; never model-written.
+    reasons: list[str]
+    # The current user's verdict on this suggestion, if given.
+    useful: bool | None = None
+
+
+class SimilarIncidentList(BaseModel):
+    ticket_id: str
+    items: list[SimilarIncident]
+    # False until the index has been built at least once.
+    indexed: bool
+
+
+class SimilarFeedbackIn(BaseModel):
+    useful: bool

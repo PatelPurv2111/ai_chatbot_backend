@@ -18,15 +18,19 @@ def test_ticket_search_is_limited_to_development_user_tenant(
     response = client.get("/api/v1/tickets", headers=ROHAN)
 
     assert response.status_code == 200
-    assert response.json()["total"] == 1
-    assert response.json()["items"][0]["id"] == "INC-1035"
+    assert response.json()["total"] == 3
+    items = response.json()["items"]
+    assert {item["customer_id"] for item in items} == {"customer-bravo"}
+    assert items[0]["id"] == "INC-1035"
 
 
 def test_ticket_search_filters_by_site_as_well_as_customer(client: TestClient) -> None:
     # Milind can see customer-alpha but only the alpha-west site.
     response = client.get("/api/v1/tickets", headers={"X-Development-User": "milind"})
 
-    assert [item["id"] for item in response.json()["items"]] == ["INC-1038"]
+    ids = [item["id"] for item in response.json()["items"]]
+    assert ids == ["INC-1038", "INC-0968", "INC-0942"]
+    assert {item["site_id"] for item in response.json()["items"]} == {"alpha-west"}
 
 
 def test_other_customers_ticket_looks_the_same_as_a_missing_one(
@@ -62,10 +66,12 @@ def test_ticket_search_paginates(client: TestClient) -> None:
     first = client.get("/api/v1/tickets?page=1&page_size=3", headers=NIKUNJ).json()
     second = client.get("/api/v1/tickets?page=2&page_size=3", headers=NIKUNJ).json()
 
-    assert first["total"] == second["total"] == 4
-    assert len(first["items"]) == 3
-    assert len(second["items"]) == 1
-    assert second["status_counts"] == {"Open": 2, "In progress": 1, "Resolved": 1}
+    assert first["total"] == second["total"] == 11
+    assert len(first["items"]) == len(second["items"]) == 3
+    assert {i["id"] for i in first["items"]}.isdisjoint(
+        i["id"] for i in second["items"]
+    )
+    assert second["status_counts"] == {"Open": 2, "In progress": 1, "Resolved": 8}
 
 
 def test_invalid_pagination_is_rejected(client: TestClient) -> None:

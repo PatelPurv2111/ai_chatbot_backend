@@ -16,6 +16,8 @@ class ToolCallRecord(BaseModel):
     duration_ms: int
     # Tickets the call returned, so the UI can link them.
     ticket_ids: list[str] = Field(default_factory=list)
+    # Set when the call drafted a ticket change, so the UI can show it for review.
+    change_id: str | None = None
 
 
 class ChatCitation(BaseModel):
@@ -32,6 +34,21 @@ class ChatCitation(BaseModel):
     cited: bool
 
 
+class FeedbackIn(BaseModel):
+    rating: Literal["up", "down"]
+    note: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("note")
+    @classmethod
+    def blank_is_none(cls, value: str | None) -> str | None:
+        return value.strip() or None if value else None
+
+
+class FeedbackOut(BaseModel):
+    rating: Literal["up", "down"]
+    note: str | None
+
+
 class ChatMessageOut(BaseModel):
     id: uuid.UUID
     role: Literal["user", "assistant"]
@@ -39,6 +56,10 @@ class ChatMessageOut(BaseModel):
     tool_calls: list[ToolCallRecord]
     citations: list[ChatCitation]
     model: str | None
+    # Assistant answers: prompt version, settings and timings, for tracing.
+    meta: dict[str, Any] = Field(default_factory=dict)
+    # The current user's own rating of this answer, if any.
+    feedback: FeedbackOut | None = None
     created_at: datetime
 
 
@@ -85,4 +106,7 @@ class ChatToolOut(BaseModel):
 
 class ChatToolList(BaseModel):
     model: str
+    # True when the model runs on the organisation's own server (Ollama).
+    local: bool
+    prompt_version: str
     items: list[ChatToolOut]

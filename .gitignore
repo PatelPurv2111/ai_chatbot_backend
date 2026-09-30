@@ -48,3 +48,6 @@ Thumbs.db
 # Organisation knowledge PDFs stay out of Git; only generated samples are tracked.
 knowledge_base/**/*.pdf
 !knowledge_base/**/sample-*.pdf
+
+# Evaluation run reports (regenerate with python -m tests.evaluation.run).
+tests/evaluation/reports/

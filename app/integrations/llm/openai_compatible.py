@@ -1,7 +1,7 @@
 """Adapter for hosted models behind an OpenAI-compatible ``/chat/completions``."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
 import httpx
@@ -81,6 +81,16 @@ class OpenAICompatibleChatModel:
             )
         except (KeyError, IndexError, TypeError) as exc:
             raise ChatModelError(f"Unexpected model response: {exc}") from exc
+
+    async def stream(
+        self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]
+    ) -> AsyncIterator[str | ModelReply]:
+        # Not token-streamed yet: the answer arrives in one piece. Hosted
+        # providers differ in how they stream tool-call deltas.
+        reply = await self.complete(messages, tools)
+        if reply.content and not reply.tool_calls:
+            yield reply.content
+        yield reply
 
     async def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
         last_error: Exception | None = None

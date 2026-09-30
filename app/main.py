@@ -7,16 +7,21 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import health
 from app.api.v1.router import router as api_v1_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.metrics import CHAT_ANSWERS
+from app.core.metrics import render as render_metrics
 from app.core.request_id import RequestContextMiddleware
 from app.domain.chat.model import ChatModelError
 from app.domain.tickets.provider import TicketProviderError
+from app.services.chat import MODEL_UNAVAILABLE
 from app.services.knowledge import KnowledgeUnavailable, get_embedder
+from app.services.similar import SimilarUnavailable, build_similar_index
 
 configure_logging()
 settings = get_settings()
@@ -30,6 +35,9 @@ async def _warm_up_embedder() -> None:
         )
     except Exception as exc:  # search reports its own 503 if the model stays broken
         structlog.get_logger().error("embedding_warmup_failed", error=str(exc))
+        return
+    if settings.similar_index_on_startup and settings.is_development:
+        await build_similar_index(settings)
 
 
 @asynccontextmanager
@@ -54,8 +62,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"]
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"]
     + (["X-Development-User"] if settings.is_development else []),
     expose_headers=["X-Request-ID"],
 )
@@ -75,6 +83,17 @@ async def ticket_provider_error(
     )
 
 
+@app.exception_handler(SimilarUnavailable)
+async def similar_unavailable(
+    request: Request, exc: SimilarUnavailable
+) -> JSONResponse:
+    structlog.get_logger().error("similar_search_failed", error=str(exc))
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "Similar incidents are temporarily unavailable"},
+    )
+
+
 @app.exception_handler(KnowledgeUnavailable)
 async def knowledge_unavailable(
     request: Request, exc: KnowledgeUnavailable
@@ -86,12 +105,33 @@ async def knowledge_unavailable(
     )
 
 
+@app.exception_handler(SQLAlchemyError)
+@app.exception_handler(ConnectionRefusedError)
+async def database_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    # asyncpg raises ConnectionRefusedError unwrapped when Postgres is down.
+    structlog.get_logger().error("database_unavailable", error=str(exc))
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "The database is unavailable. Try again shortly."},
+    )
+
+
 @app.exception_handler(ChatModelError)
 async def chat_model_error(request: Request, exc: ChatModelError) -> JSONResponse:
+    CHAT_ANSWERS.inc(outcome="model_error")
     structlog.get_logger().error("chat_model_failed", error=str(exc))
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": "The assistant model is not responding. Try again shortly."},
+        content={"detail": MODEL_UNAVAILABLE},
+    )
+
+
+@app.get("/metrics", tags=["system"], response_class=PlainTextResponse)
+def metrics() -> PlainTextResponse:
+    """Prometheus metrics. Counts only, no user data; restrict to the monitoring
+    network at the proxy in production."""
+    return PlainTextResponse(
+        render_metrics(), media_type="text/plain; version=0.0.4; charset=utf-8"
     )
 
 

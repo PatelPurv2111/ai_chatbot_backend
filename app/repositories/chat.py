@@ -10,8 +10,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 
-from app.db.models import ChatMessage, ChatSession
+from app.db.models import ChatFeedback, ChatMessage, ChatSession
 from app.db.session import get_sessionmaker
 
 
@@ -33,6 +34,7 @@ class MessageRecord:
     tool_calls_json: list[dict[str, Any]]
     citations_json: list[dict[str, Any]]
     model: str | None
+    meta_json: dict[str, Any]
     created_at: datetime
 
 
@@ -43,6 +45,13 @@ class NewMessage:
     tool_calls_json: list[dict[str, Any]]
     citations_json: list[dict[str, Any]]
     model: str | None
+    meta_json: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class Feedback:
+    rating: str  # "up" or "down"
+    note: str | None
 
 
 class ChatRepository(Protocol):
@@ -62,6 +71,22 @@ class ChatRepository(Protocol):
         ...
 
     async def delete(self, owner_id: str, session_id: uuid.UUID) -> bool: ...
+
+    async def assistant_message(
+        self, owner_id: str, message_id: uuid.UUID
+    ) -> MessageRecord | None:
+        """An answer in one of the owner's own conversations."""
+        ...
+
+    async def set_feedback(
+        self, owner_id: str, message_id: uuid.UUID, feedback: Feedback | None
+    ) -> None:
+        """Rate an answer, or clear the rating with ``None``."""
+        ...
+
+    async def feedback(
+        self, owner_id: str, message_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, Feedback]: ...
 
 
 def _session(row: ChatSession) -> SessionRecord:
@@ -154,6 +179,68 @@ class SqlChatRepository:
             )
             return bool(result.rowcount)  # type: ignore[attr-defined]
 
+    async def assistant_message(
+        self, owner_id: str, message_id: uuid.UUID
+    ) -> MessageRecord | None:
+        async with self._sessions() as session:
+            row = await session.scalar(
+                select(ChatMessage)
+                .join(ChatSession, ChatSession.id == ChatMessage.session_id)
+                .where(
+                    ChatMessage.id == message_id,
+                    ChatMessage.role == "assistant",
+                    ChatSession.owner_id == owner_id,
+                )
+            )
+            return _message(row) if row else None
+
+    async def set_feedback(
+        self, owner_id: str, message_id: uuid.UUID, feedback: Feedback | None
+    ) -> None:
+        async with self._sessions() as session, session.begin():
+            if feedback is None:
+                await session.execute(
+                    delete(ChatFeedback).where(
+                        ChatFeedback.message_id == message_id,
+                        ChatFeedback.owner_id == owner_id,
+                    )
+                )
+                return
+            now = datetime.now(UTC)
+            statement = insert(ChatFeedback).values(
+                id=uuid.uuid4(),
+                message_id=message_id,
+                owner_id=owner_id,
+                rating=feedback.rating,
+                note=feedback.note,
+                created_at=now,
+                updated_at=now,
+            )
+            await session.execute(
+                statement.on_conflict_do_update(
+                    index_elements=["message_id", "owner_id"],
+                    set_={
+                        "rating": feedback.rating,
+                        "note": feedback.note,
+                        "updated_at": now,
+                    },
+                )
+            )
+
+    async def feedback(
+        self, owner_id: str, message_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, Feedback]:
+        if not message_ids:
+            return {}
+        async with self._sessions() as session:
+            rows = await session.scalars(
+                select(ChatFeedback).where(
+                    ChatFeedback.owner_id == owner_id,
+                    ChatFeedback.message_id.in_(message_ids),
+                )
+            )
+            return {row.message_id: Feedback(row.rating, row.note) for row in rows}
+
 
 class MemoryChatRepository:
     """In-memory repository for tests."""
@@ -161,6 +248,7 @@ class MemoryChatRepository:
     def __init__(self) -> None:
         self.sessions_by_id: dict[uuid.UUID, SessionRecord] = {}
         self.messages_by_session: dict[uuid.UUID, list[MessageRecord]] = {}
+        self.feedback_by_key: dict[tuple[str, uuid.UUID], Feedback] = {}
 
     async def sessions(self, owner_id: str) -> list[SessionRecord]:
         return sorted(
@@ -209,3 +297,31 @@ class MemoryChatRepository:
         del self.sessions_by_id[session_id]
         self.messages_by_session.pop(session_id, None)
         return True
+
+    async def assistant_message(
+        self, owner_id: str, message_id: uuid.UUID
+    ) -> MessageRecord | None:
+        for session_id, rows in self.messages_by_session.items():
+            if await self.session(owner_id, session_id) is None:
+                continue
+            for row in rows:
+                if row.id == message_id and row.role == "assistant":
+                    return row
+        return None
+
+    async def set_feedback(
+        self, owner_id: str, message_id: uuid.UUID, feedback: Feedback | None
+    ) -> None:
+        if feedback is None:
+            self.feedback_by_key.pop((owner_id, message_id), None)
+        else:
+            self.feedback_by_key[(owner_id, message_id)] = feedback
+
+    async def feedback(
+        self, owner_id: str, message_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, Feedback]:
+        return {
+            message_id: self.feedback_by_key[(owner_id, message_id)]
+            for message_id in message_ids
+            if (owner_id, message_id) in self.feedback_by_key
+        }

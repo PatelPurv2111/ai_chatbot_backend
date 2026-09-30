@@ -69,6 +69,10 @@ class Auditor:
         self._recorder = recorder
         self._request_id = request_id
 
+    @property
+    def request_id(self) -> str | None:
+        return self._request_id
+
     async def record(
         self,
         event_type: str,

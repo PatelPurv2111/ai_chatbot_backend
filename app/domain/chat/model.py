@@ -5,7 +5,7 @@ Adapters (Ollama now, a hosted OpenAI-compatible model later) implement
 whether they run.
 """
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -51,3 +51,9 @@ class ChatModel(Protocol):
     async def complete(
         self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]
     ) -> ModelReply: ...
+
+    def stream(
+        self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]
+    ) -> AsyncIterator[str | ModelReply]:
+        """Yield text as it is generated, then exactly one complete ``ModelReply``."""
+        ...
