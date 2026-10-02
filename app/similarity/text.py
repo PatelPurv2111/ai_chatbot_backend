@@ -71,23 +71,41 @@ def _terms(text: str) -> set[str]:
     }
 
 
+def _shared(source_text: str, other_text: str) -> tuple[list[str], list[str]]:
+    """Codes and distinctive terms found in both texts."""
+    shared_codes = sorted(codes(source_text) & codes(other_text))
+    lowered_codes = {code.lower() for code in shared_codes}
+    shared_terms = sorted(
+        (_terms(source_text) & _terms(other_text)) - lowered_codes,
+        key=lambda term: (-len(term), term),
+    )[:MAX_SHARED_TERMS]
+    return shared_codes, shared_terms
+
+
 def explain(
     source: Ticket, source_text: str, other: Ticket, other_text: str
 ) -> list[str]:
     """Plain-language reasons the two tickets are related, strongest first."""
     reasons = []
-    shared_codes = sorted(codes(source_text) & codes(other_text))
+    shared_codes, shared_terms = _shared(source_text, other_text)
     if shared_codes:
         reasons.append(f"Same code: {', '.join(shared_codes)}")
     if source.category == other.category:
         reasons.append(f"Same category: {source.category}")
     if source.site_id == other.site_id:
         reasons.append(f"Same site: {source.site_id}")
-    lowered_codes = {code.lower() for code in shared_codes}
-    shared_terms = sorted(
-        (_terms(source_text) & _terms(other_text)) - lowered_codes,
-        key=lambda term: (-len(term), term),
-    )[:MAX_SHARED_TERMS]
+    if shared_terms:
+        reasons.append(f"Shared terms: {', '.join(shared_terms)}")
+    return reasons
+
+
+def explain_draft(draft: str, other_text: str) -> list[str]:
+    """Reasons a ticket matches text someone is still typing. A draft has no
+    category or site yet, so only codes and terms count."""
+    shared_codes, shared_terms = _shared(draft, other_text)
+    reasons = []
+    if shared_codes:
+        reasons.append(f"Same code: {', '.join(shared_codes)}")
     if shared_terms:
         reasons.append(f"Shared terms: {', '.join(shared_terms)}")
     return reasons

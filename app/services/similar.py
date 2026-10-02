@@ -1,5 +1,6 @@
 """Similar incidents: index ticket text and suggest related, accessible tickets."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import structlog
@@ -21,8 +22,14 @@ from app.services.tickets import (
     TicketService,
     get_ticket_provider,
 )
-from app.similarity.store import TicketVectorStore
-from app.similarity.text import confidence, explain, fingerprint, ticket_text
+from app.similarity.store import TicketHit, TicketVectorStore
+from app.similarity.text import (
+    confidence,
+    explain,
+    explain_draft,
+    fingerprint,
+    ticket_text,
+)
 
 logger = structlog.get_logger()
 
@@ -98,6 +105,36 @@ class SimilarIncidentService:
         except Exception as exc:
             raise SimilarUnavailable(f"{type(exc).__name__}: {exc}") from exc
 
+        items = await self._items(
+            user, hits, lambda other, text: explain(source, source_text, other, text)
+        )
+        return SimilarIncidentList(
+            ticket_id=source.id, items=items[:limit], indexed=indexed
+        )
+
+    async def similar_to_text(
+        self, user: CurrentUser, text: str, vector: list[float], limit: int
+    ) -> tuple[list[SimilarIncident], bool]:
+        """Tickets like a problem still being described, and whether the index
+        exists. ``vector`` is the embedding of ``text``, computed by the caller."""
+        try:
+            indexed = await self._store.exists()
+            hits = await self._store.search(
+                vector, user, None, limit * 2, self._thresholds.minimum
+            )
+        except Exception as exc:
+            raise SimilarUnavailable(f"{type(exc).__name__}: {exc}") from exc
+        items = await self._items(
+            user, hits, lambda _other, other_text: explain_draft(text, other_text)
+        )
+        return items[:limit], indexed
+
+    async def _items(
+        self,
+        user: CurrentUser,
+        hits: list[TicketHit],
+        reasons: Callable[[Ticket, str], list[str]],
+    ) -> list[SimilarIncident]:
         items = []
         for hit in hits:
             try:
@@ -112,16 +149,12 @@ class SimilarIncidentService:
                     confidence=confidence(
                         hit.score, self._thresholds.high, self._thresholds.medium
                     ),
-                    reasons=explain(
-                        source, source_text, other, await self._text(other)
-                    ),
+                    reasons=reasons(other, await self._text(other)),
                 )
             )
         # Resolved incidents first among equals: they carry the fix.
         items.sort(key=lambda item: (-item.score, item.ticket.status != "Resolved"))
-        return SimilarIncidentList(
-            ticket_id=source.id, items=items[:limit], indexed=indexed
-        )
+        return items
 
 
 def thresholds_from(settings: Settings) -> Thresholds:

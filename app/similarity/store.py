@@ -142,7 +142,7 @@ class TicketVectorStore:
         self,
         vector: list[float],
         user: CurrentUser,
-        exclude_ticket: str,
+        exclude_ticket: str | None,
         limit: int,
         min_score: float,
     ) -> list[TicketHit]:

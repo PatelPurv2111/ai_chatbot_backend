@@ -378,6 +378,12 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 - Development data: seven resolved historical incidents added; two evaluation cases (history lookup, tenant isolation).
 - Remaining: index the real Freshservice history once the adapter exists (Phase 5), and re-measure the score thresholds on it.
 
+### Added (2026-10-02): answers before a ticket exists
+
+- `POST /suggestions` with `{"text": ...}` (12–2000 characters): the 3 closest past tickets and the 3 best knowledge documents (one passage each) for a problem still being described. One embedding serves both searches; same tenant filtering and re-checks as above; reasons are shared codes and terms only (a draft has no category or site yet). A failing source is listed in `unavailable` instead of failing the request. Audited as `ticket.suggest`.
+- UI: **Get help** page (`/help`): suggestions appear as the person types (700 ms pause), resolved tickets shown as "How it was fixed", open ones as "Already reported"; "Ask the assistant instead" hands the text to the assistant, filled in but not sent.
+- Remaining: create the ticket from the same page once a ticket writer exists, and record "this solved it" to measure deflection.
+
 **Goal:** Recommend related tickets with safe explanations.
 
 ### Work

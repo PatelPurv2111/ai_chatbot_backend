@@ -64,9 +64,12 @@ class KnowledgeService:
         query: str,
         limit: int,
         snippet_length: int = SNIPPET_LENGTH,
+        dense: list[float] | None = None,
     ) -> KnowledgeSearchResponse:
+        """``dense``: the query's embedding, when the caller already has it."""
         try:
-            [dense] = await self._embedder.embed([query])
+            if dense is None:
+                [dense] = await self._embedder.embed([query])
             candidates = await self._store.hybrid_search(
                 dense, query, qdrant_filter(user), limit, self._min_similarity
             )
