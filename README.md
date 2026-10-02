@@ -134,6 +134,32 @@ Endpoints: `GET/POST /changes`, `GET /changes/policy`,
 `POST /changes/{id}/{confirm|approve|reject|cancel|retry|revert}`, and
 `GET /tickets/{id}/changes`.
 
+## Hardening (Phase 12)
+
+**Security headers** (`app/core/security_headers.py`) go on every response,
+refusals included: a strict `Content-Security-Policy` (`default-src 'none'`,
+`frame-ancestors 'none'`), `X-Content-Type-Options`, `X-Frame-Options`,
+`Referrer-Policy`, `Permissions-Policy` and `Cache-Control: no-store`, so ticket
+and knowledge content is never cached by a shared proxy. `/docs` gets a slightly
+looser policy so Swagger UI can load. HSTS is sent only over HTTPS, so local HTTP
+development is unaffected.
+
+**Rate limits** (`app/core/rate_limit.py`, applied in `app/api/v1/router.py`) are
+counted per authenticated user, not per IP, because an office shares one address.
+Counters live in Redis so every worker shares them; if Redis is unreachable the
+limiter falls back to an in-process counter, logs it once, and stops retrying
+Redis for ten seconds. A refused request returns 429 with `Retry-After`.
+
+| Limit | Default | Covers |
+| --- | --- | --- |
+| `RATE_LIMIT_CHAT_PER_HOUR` | 60 | Answering a question: the model plus its tools |
+| `RATE_LIMIT_CHANGES_PER_HOUR` | 60 | Anything that can end in a ticket write |
+| `RATE_LIMIT_READS_PER_MINUTE` | 120 | Searching and reading |
+| `RATE_LIMIT_LOGIN_PER_MINUTE` | 20 | Development sign-in, per client address |
+
+`/health/*` and `/metrics` are never limited, so monitoring keeps working while a
+user is being throttled. Set `RATE_LIMIT_ENABLED=false` to switch limits off.
+
 ## Checks
 
 ```cmd
@@ -142,6 +168,7 @@ python -m pytest -m ollama -s   :: real-model chat tests, needs Ollama (~3 min)
 python -m ruff check .
 python -m ruff format --check .
 python -m mypy
+python -m pip_audit               :: dependency vulnerabilities (Phase 12)
 ```
 
 ## Repository rules

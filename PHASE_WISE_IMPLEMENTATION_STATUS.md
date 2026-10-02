@@ -5,7 +5,7 @@
 - Frontend: `C:\\Users\\purv.patel\\Desktop\\ai_frontend`
 - Backend: `C:\\Users\\purv.patel\\Desktop\\ai_backend`
 
-**Current status (2026-09-30): Phases 1–3 complete; Phases 4–5 complete locally, waiting on company access; Phase 6 complete with sample PDFs; Phase 7 complete (assets tool deferred); Phase 8 in progress (login waits on OIDC); Phases 9–11 complete; Phase 0 in progress.**
+**Current status (2026-09-30): Phases 1–3 complete; Phases 4–5 complete locally, waiting on company access; Phase 6 complete with sample PDFs; Phase 7 complete (assets tool deferred); Phase 8 in progress (login waits on OIDC); Phases 9–11 complete; Phase 12 in progress (headers, rate limits and dependency scanning done; the rest needs a deployment target); Phase 0 in progress.**
 
 ## Progress summary
 
@@ -23,7 +23,7 @@
 | 9 | Evaluation, safety and observability | Complete; alerting needs production monitoring |
 | 10 | Similar incidents | Complete (development tickets) |
 | 11 | Controlled ticket automation | Complete (development tickets) |
-| 12 | Production hardening and rollout | Not started |
+| 12 | Production hardening and rollout | In progress |
 | 13 | SOC capabilities | Not started |
 
 ---
@@ -461,6 +461,51 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Phase 12 — Production hardening and rollout
 
+**Status: In progress. Application hardening is done; the rest needs a deployment
+target and a monitoring stack.**
+
+### Completed (2026-09-30)
+
+- Security headers on every response, refusals included (`app/core/security_headers.py`):
+  a strict `Content-Security-Policy` (`default-src 'none'`, `frame-ancestors 'none'`,
+  `base-uri 'none'`, `form-action 'none'`), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`
+  denying camera/microphone/geolocation, `Cross-Origin-Opener-Policy` and
+  `Cache-Control: no-store` so ticket and knowledge content is never held by a
+  shared proxy. `/docs` gets a looser policy so Swagger UI still loads. HSTS is
+  sent only when the request arrived over HTTPS, so local HTTP development and
+  localhost pinning are unaffected.
+- Rate limits (`app/core/rate_limit.py`, `app/core/limits.py`, applied in
+  `app/api/v1/router.py`), counted per authenticated user rather than per IP
+  because an office shares one address; unauthenticated sign-in is counted per
+  client address instead. Defaults: 60 answers/hour, 60 change actions/hour,
+  120 reads/minute, 20 sign-ins/minute. Refusals return 429 with `Retry-After`
+  and a message saying what the allowance is.
+- Counters live in Redis so every worker shares them — the first real use of the
+  Redis service beyond readiness. If Redis is unreachable the limiter falls back
+  to an in-process counter, warns once, and stops retrying Redis for ten seconds
+  rather than adding a failed connection to every request. A degraded limit beats
+  refusing requests the user is entitled to make.
+- `/health/*` and `/metrics` are deliberately never limited, so monitoring keeps
+  working while a user is being throttled. `RATE_LIMIT_ENABLED=false` switches
+  limits off entirely.
+- Dependency scanning: `pip-audit` added to `requirements-dev.txt`; both
+  `python -m pip_audit` and `npm audit` report no known vulnerabilities.
+- 16 tests (`tests/unit/test_hardening.py`) covering the headers on success and
+  on refusal, the docs exception, HSTS only over HTTPS, per-user isolation of
+  allowances, the Redis-down fallback, and that health and metrics stay open.
+  Limits are off by default in the suite and switched on by the tests that
+  exercise them, since the suite makes far more requests per minute than a person.
+
+### Remaining (needs a deployment target)
+
+- Production environment, secrets manager, TLS termination and backups.
+- Backup and restore testing for PostgreSQL and Qdrant.
+- Scrape `/metrics` from the monitoring stack; alert on model errors, latency,
+  and blocked or failed ticket changes (the loose end from Phases 9 and 11).
+- Load, failure-recovery and penetration testing; staged pilot.
+- CI workflows remain deferred by decision.
+
 **Goal:** Deploy safely with security, resilience, and operational ownership.
 
 ### Work
@@ -498,12 +543,15 @@ For both GitHub repositories, open **Settings → Rules → Rulesets** or **Sett
 
 ## Recommended next action
 
-Start Phase 12 (production hardening and rollout): rate limits, secure headers,
-dependency scanning, backup and restore testing, and scraping `/metrics` from the
-monitoring stack with alerts on model errors, latency and blocked or failed ticket
-changes. The Phase 8 leftovers are small and need no company access: a mobile
-check on a real device and a full accessibility pass.
+Everything that can be built without company systems or a deployment target is
+now done. What is left splits three ways:
 
-Still waiting on company access: OIDC sign-in (Phase 4), the Freshservice adapter
-including its `TicketWriter` (Phases 5 and 11), and the organisation's own PDFs
-(Phase 6). See `docs/DEFERRED_COMPANY_INTEGRATION_CHECKLIST.md`.
+- **Needs a server:** the rest of Phase 12 — TLS, secrets manager, backup and
+  restore testing, monitoring and alerting, load and failure-recovery testing,
+  then the staged pilot.
+- **Needs company access:** OIDC sign-in (Phase 4), the Freshservice adapter and
+  its `TicketWriter` (Phases 5 and 11), and the organisation's own PDFs (Phase 6).
+  See `docs/DEFERRED_COMPANY_INTEGRATION_CHECKLIST.md`.
+- **Can be done now:** the Phase 8 leftovers — a mobile check on a real device and
+  a full accessibility pass. Phase 13 (SOC) should wait until the service-assistant
+  controls are proven in the pilot.

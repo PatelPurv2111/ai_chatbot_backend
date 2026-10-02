@@ -16,7 +16,9 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.metrics import CHAT_ANSWERS
 from app.core.metrics import render as render_metrics
+from app.core.rate_limit import RateLimiter
 from app.core.request_id import RequestContextMiddleware
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.domain.chat.model import ChatModelError
 from app.domain.tickets.provider import TicketProviderError
 from app.services.chat import MODEL_UNAVAILABLE
@@ -41,7 +43,11 @@ async def _warm_up_embedder() -> None:
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    # One limiter for the process; its Redis client is opened on first use.
+    application.state.rate_limiter = RateLimiter(
+        settings.redis_url, settings.rate_limit_enabled
+    )
     # Background task: the API accepts requests while the model loads.
     warmup = (
         asyncio.create_task(_warm_up_embedder()) if settings.embedding_warmup else None
@@ -49,6 +55,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
     if warmup is not None:
         warmup.cancel()
+    await application.state.rate_limiter.close()
 
 
 app = FastAPI(
@@ -58,6 +65,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.add_middleware(RequestContextMiddleware)
+app.add_middleware(SecurityHeadersMiddleware, hsts_seconds=settings.hsts_seconds)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from app.core.auth import require_roles
 from app.core.authorization import CurrentUser
 from app.core.config import Settings, get_settings
+from app.core.limits import ChatLimited
 from app.core.metrics import (
     CHAT_ANSWER_SECONDS,
     CHAT_ANSWERS,
@@ -341,7 +342,9 @@ async def _finish(
     )
 
 
-@router.post("/messages", response_model=SendMessageResponse)
+@router.post(
+    "/messages", response_model=SendMessageResponse, dependencies=[ChatLimited]
+)
 async def send_message(
     body: SendMessageRequest,
     user: ChatUser,
@@ -372,6 +375,7 @@ def _line(event: dict[str, Any]) -> bytes:
     "/messages/stream",
     response_class=StreamingResponse,
     responses={200: {"content": {"application/x-ndjson": {}}}},
+    dependencies=[ChatLimited],
 )
 async def stream_message(
     body: SendMessageRequest,

@@ -5,6 +5,9 @@ from collections.abc import Iterator
 os.environ["EMBEDDING_WARMUP"] = "false"
 # The tests' bag-of-words embedder scores lower than BGE-M3; scale the cut-off to it.
 os.environ["KNOWLEDGE_MIN_SIMILARITY"] = "0.15"
+# The suite makes far more requests per minute than a person would. Tests that
+# exercise the limits switch them back on with ``use_settings``.
+os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

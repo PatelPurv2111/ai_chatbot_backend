@@ -5,3 +5,5 @@ pytest>=9.1,<9.2
 pytest-asyncio>=1.4,<1.5
 pytest-cov>=7.1,<7.2
 fpdf2>=2.8,<2.9
+# Dependency vulnerability scanning (Phase 12).
+pip-audit>=2.9,<2.10

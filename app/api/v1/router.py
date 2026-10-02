@@ -1,11 +1,17 @@
 from fastapi import APIRouter
 
 from app.api.v1 import changes, chat, development, knowledge, me, tickets
+from app.core.limits import LoginLimited, ReadLimited
+
+# Every authenticated router carries the broad per-user read limit. The expensive
+# paths (answering a question, changing a ticket) add a tighter one of their own.
+reads = [ReadLimited]
 
 router = APIRouter()
-router.include_router(tickets.router)
-router.include_router(changes.router)
-router.include_router(knowledge.router)
-router.include_router(chat.router)
-router.include_router(me.router)
-router.include_router(development.router)
+router.include_router(tickets.router, dependencies=reads)
+router.include_router(changes.router, dependencies=reads)
+router.include_router(knowledge.router, dependencies=reads)
+router.include_router(chat.router, dependencies=reads)
+router.include_router(me.router, dependencies=reads)
+# Unauthenticated: limited per client address instead.
+router.include_router(development.router, dependencies=[LoginLimited])

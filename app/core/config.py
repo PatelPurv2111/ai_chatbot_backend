@@ -86,6 +86,21 @@ class Settings(BaseSettings):
     # Build or refresh the index in the background at startup (development data).
     similar_index_on_startup: bool = True
 
+    # --- Phase 12: hardening -----------------------------------------------------
+    # Per-user request limits. Counters are shared through Redis; if Redis is down
+    # each worker falls back to its own counter and the limit becomes per-worker.
+    rate_limit_enabled: bool = True
+    # Answering a question runs the model and its tools: the most expensive call.
+    rate_limit_chat_per_hour: int = 60
+    # Drafting, confirming, approving: anything that can end in a ticket write.
+    rate_limit_changes_per_hour: int = 60
+    # Searching and reading tickets, knowledge and changes.
+    rate_limit_reads_per_minute: int = 120
+    # Development sign-in, counted per client address rather than per user.
+    rate_limit_login_per_minute: int = 20
+    # Sent only over HTTPS, so local HTTP development is unaffected. Two years.
+    hsts_seconds: int = 63072000
+
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, stat
 
 from app.core.auth import require_roles
 from app.core.authorization import CurrentUser
+from app.core.limits import ChangeLimited
 from app.core.roles import TICKET_DRAFT_ROLES, TICKET_READ_ROLES
 from app.domain.changes.model import ChangeRecord
 from app.schemas.changes import (
@@ -87,7 +88,12 @@ async def list_changes(
     )
 
 
-@router.post("", response_model=TicketChange, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=TicketChange,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[ChangeLimited],
+)
 async def draft_change(
     body: ChangeDraftIn,
     user: Drafter,
@@ -109,7 +115,11 @@ async def get_change(
     return service.to_schema(user, await service.get(user, change_id))
 
 
-@router.post("/{change_id}/confirm", response_model=TicketChange)
+@router.post(
+    "/{change_id}/confirm",
+    response_model=TicketChange,
+    dependencies=[ChangeLimited],
+)
 async def confirm_change(
     change_id: ChangeId,
     body: ConfirmIn,
@@ -126,7 +136,11 @@ async def confirm_change(
     return service.to_schema(user, record)
 
 
-@router.post("/{change_id}/approve", response_model=TicketChange)
+@router.post(
+    "/{change_id}/approve",
+    response_model=TicketChange,
+    dependencies=[ChangeLimited],
+)
 async def approve_change(
     change_id: ChangeId,
     body: ApproveIn,
@@ -145,7 +159,11 @@ async def approve_change(
     return service.to_schema(user, record)
 
 
-@router.post("/{change_id}/reject", response_model=TicketChange)
+@router.post(
+    "/{change_id}/reject",
+    response_model=TicketChange,
+    dependencies=[ChangeLimited],
+)
 async def reject_change(
     change_id: ChangeId,
     body: RejectIn,
@@ -163,7 +181,11 @@ async def reject_change(
     return service.to_schema(user, record)
 
 
-@router.post("/{change_id}/cancel", response_model=TicketChange)
+@router.post(
+    "/{change_id}/cancel",
+    response_model=TicketChange,
+    dependencies=[ChangeLimited],
+)
 async def cancel_change(
     change_id: ChangeId, user: Reader, service: Service, audit: Audit
 ) -> TicketChange:
@@ -175,7 +197,11 @@ async def cancel_change(
     return service.to_schema(user, record)
 
 
-@router.post("/{change_id}/retry", response_model=TicketChange)
+@router.post(
+    "/{change_id}/retry",
+    response_model=TicketChange,
+    dependencies=[ChangeLimited],
+)
 async def retry_change(
     change_id: ChangeId, user: Drafter, service: Service, audit: Audit
 ) -> TicketChange:
@@ -192,6 +218,7 @@ async def retry_change(
     "/{change_id}/revert",
     response_model=TicketChange,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[ChangeLimited],
 )
 async def revert_change(
     change_id: ChangeId,
