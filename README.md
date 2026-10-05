@@ -26,13 +26,51 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 Skip the virtual environment creation and `copy` commands if `.venv` and `.env` already
 exist. Check `http://127.0.0.1:8000/health/ready` and `http://127.0.0.1:8000/docs`.
 
-## Authentication in development
+## Sign-in and roles
 
-With `APP_ENV=development`, requests may send `X-Development-User: <name>` (for example
-`nikunj` or `rohan`, see `app/core/development_identities.py`) instead of a bearer
-token. Outside development that header is ignored and a valid OIDC bearer token is
-required. Every ticket search and view is written to the append-only `audit_events`
-table; if the audit write fails the request fails with 503, so PostgreSQL must be running.
+Users sign in with an email and password (`POST /api/v1/auth/login`) and get a bearer
+token. Passwords are stored as Argon2id hashes; five wrong passwords in a row lock the
+account for 15 minutes. Every request re-reads the account, so a disabled account, a
+new role or a password reset takes effect immediately. Signing out ends every session.
+
+Create the first managing director once (the password is asked for, never typed on the
+command line); after that, accounts are created from the portal's **Users** page:
+
+```cmd
+python -m app.auth create-user --email md@company.com --name "Jane Doe" --role managing_director --customers customer-alpha customer-bravo --sites alpha-north alpha-west bravo-central
+```
+
+For local development, `python -m app.auth seed-dev --password "Pass@123"` creates an
+account for every development identity (`nikunj@alterego-technology.com`,
+`rohan@alterego-technology.com`, and so on) with one shared password; add `--reset` to
+set the password on accounts that already exist. Outside development set
+`AUTH_SECRET_KEY` (32+ random characters).
+
+There is no self sign-up: accounts are created on the portal's **Users** page, with a
+password the creator sets (at least 8 characters). Who may create whom is part of the
+rule book (`assignable` in `app/core/roles.py`):
+
+| Role | Creates accounts for | Within |
+|---|---|---|
+| Managing director | every role | any customer and site |
+| Project head | project coordinator, NOC/SOC team lead, support, junior network engineer, SOC analyst, IT/OT specialist | their own customers and sites |
+| NOC team lead | junior network engineer, IT/OT specialist, support | their own customers and sites |
+| SOC team lead | SOC analyst | their own customers and sites |
+
+Each manager sees and manages (edit, disable, reset password, unlock) only the accounts
+they could have created.
+
+What each role may do lives in one table, `ROLES` in `app/core/roles.py`: an access
+level per ticket category (`read` < `comment` < `work` < `manage`) plus account-wide
+permissions (`users.manage`, `knowledge.restricted`). For example, a NOC team lead
+manages Network and Access tickets but can only read Security ones. `GET
+/api/v1/auth/roles` returns the same table for the portal.
+
+Tests and scripts may still send `X-Development-User: <name>` (see
+`app/core/development_identities.py`) instead of a token, only when
+`APP_ENV=development`. Every ticket search and view, sign-in and user change is written
+to the append-only `audit_events` table; if the audit write fails the request fails
+with 503, so PostgreSQL must be running.
 
 ## Knowledge base (Phase 6)
 
@@ -45,8 +83,8 @@ network/runbook.pdf,Network Runbook,customer-alpha,alpha-north,internal,NOC
 ```
 
 - `customer_id` `*` = every customer; empty `site_id` = every site of that customer.
-- `classification` is `public`, `internal` or `restricted` (restricted needs a lead,
-  SOC analyst, IT/OT or managing-director role; see `app/core/roles.py`).
+- `classification` is `public`, `internal` or `restricted` (restricted needs the
+  `knowledge.restricted` permission; see `app/core/roles.py`).
 
 ```cmd
 python -m app.rag.ingestion validate knowledge_base

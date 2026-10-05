@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
-from app.core.development_identities import DEVELOPMENT_USERS
+from app.core.development_identities import DEVELOPMENT_USERS, development_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -14,6 +14,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 class DevelopmentIdentity(BaseModel):
     # Value to send as the X-Development-User header.
     key: str
+    # Sign-in email of the seeded account (``python -m app.auth seed-dev``).
+    email: str
     username: str | None
     roles: list[str]
     customer_ids: list[str]
@@ -36,6 +38,7 @@ def development_identities(
         items=[
             DevelopmentIdentity(
                 key=key,
+                email=development_email(key),
                 username=user.username,
                 roles=sorted(user.roles),
                 customer_ids=sorted(user.customer_ids),

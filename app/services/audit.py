@@ -76,7 +76,7 @@ class Auditor:
     async def record(
         self,
         event_type: str,
-        user: CurrentUser,
+        user: CurrentUser | None,
         *,
         outcome: str = "success",
         resource_type: str | None = None,
@@ -87,7 +87,7 @@ class Auditor:
     ) -> None:
         event = AuditRecord(
             event_type=event_type,
-            actor_id=user.subject,
+            actor_id=user.subject if user else None,
             outcome=outcome,
             resource_type=resource_type,
             resource_id=resource_id,
@@ -106,7 +106,7 @@ class Auditor:
         logger.info(
             "audit_event",
             event_type=event_type,
-            actor_id=user.subject,
+            actor_id=user.subject if user else None,
             outcome=outcome,
             resource_id=resource_id,
         )

@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException, status
 
 from app.core.authorization import CurrentUser
 from app.core.config import Settings, get_settings
+from app.core.roles import READ, ticket_access
 from app.domain.tickets.provider import TicketProvider
 from app.integrations.development.tickets import DevelopmentTicketProvider
 from app.schemas.tickets import Ticket, TicketComment, TicketFilters, TicketPage
@@ -16,7 +17,11 @@ class TicketNotAccessible(Exception):
 
 
 def can_access(user: CurrentUser, ticket: Ticket) -> bool:
-    return ticket.customer_id in user.customer_ids and ticket.site_id in user.site_ids
+    return (
+        ticket.customer_id in user.customer_ids
+        and ticket.site_id in user.site_ids
+        and ticket_access(user.roles, ticket.category) >= READ
+    )
 
 
 class TicketService:

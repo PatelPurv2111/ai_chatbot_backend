@@ -2,6 +2,10 @@
 
 from app.core.authorization import CurrentUser
 
+# Seeded accounts sign in as <key>@alterego-technology.com
+# (``python -m app.auth seed-dev``).
+DEVELOPMENT_EMAIL_DOMAIN = "alterego-technology.com"
+
 DEVELOPMENT_USERS: dict[str, CurrentUser] = {
     "nikunj": CurrentUser(
         subject="dev-nikunj",
@@ -9,6 +13,20 @@ DEVELOPMENT_USERS: dict[str, CurrentUser] = {
         roles=frozenset({"managing_director"}),
         customer_ids=frozenset({"customer-alpha", "customer-bravo"}),
         site_ids=frozenset({"alpha-north", "alpha-west", "bravo-central"}),
+    ),
+    "projecthead": CurrentUser(
+        subject="dev-projecthead",
+        username="Demo Project Head",
+        roles=frozenset({"project_head"}),
+        customer_ids=frozenset({"customer-alpha", "customer-bravo"}),
+        site_ids=frozenset({"alpha-north", "alpha-west", "bravo-central"}),
+    ),
+    "coordinator": CurrentUser(
+        subject="dev-coordinator",
+        username="Demo Project Coordinator",
+        roles=frozenset({"project_coordinator"}),
+        customer_ids=frozenset({"customer-alpha"}),
+        site_ids=frozenset({"alpha-north", "alpha-west"}),
     ),
     "kuldeep": CurrentUser(
         subject="dev-kuldeep",
@@ -74,3 +92,7 @@ DEVELOPMENT_USERS: dict[str, CurrentUser] = {
         site_ids=frozenset({"alpha-north", "alpha-west", "bravo-central"}),
     ),
 }
+
+
+def development_email(key: str) -> str:
+    return f"{key}@{DEVELOPMENT_EMAIL_DOMAIN}"

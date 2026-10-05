@@ -110,3 +110,5 @@ class ChangePolicy(BaseModel):
     approval_hours: int
     actions: list[ActionOption]
     can_approve: bool
+    # For a policy asked about one category: none, read, comment, work or manage.
+    access: str | None = None

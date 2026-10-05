@@ -8,9 +8,12 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.core.roles import (
-    SECURITY_TICKET_APPROVER_ROLES,
-    TICKET_APPROVER_ROLES,
-    TICKET_DRAFT_ROLES,
+    COMMENT,
+    MANAGE,
+    WORK,
+    TicketAccess,
+    roles_with_access,
+    ticket_access,
 )
 from app.schemas.tickets import Ticket
 
@@ -33,7 +36,8 @@ class ActionPolicy:
     # approver role must approve before anything is written.
     requires_approval: bool
     reversible: bool
-    draft_roles: tuple[str, ...]
+    # Access the author needs on the ticket's category to draft this change.
+    draft_access: TicketAccess
 
 
 POLICIES: dict[ChangeAction, ActionPolicy] = {
@@ -43,7 +47,7 @@ POLICIES: dict[ChangeAction, ActionPolicy] = {
         description="Adds a work note. Comments cannot be removed afterwards.",
         requires_approval=False,
         reversible=False,
-        draft_roles=TICKET_DRAFT_ROLES,
+        draft_access=COMMENT,
     ),
     "set_status": ActionPolicy(
         action="set_status",
@@ -53,7 +57,7 @@ POLICIES: dict[ChangeAction, ActionPolicy] = {
         ),
         requires_approval=True,
         reversible=True,
-        draft_roles=TICKET_DRAFT_ROLES,
+        draft_access=WORK,
     ),
     "set_priority": ActionPolicy(
         action="set_priority",
@@ -61,7 +65,7 @@ POLICIES: dict[ChangeAction, ActionPolicy] = {
         description="Changes the ticket priority. Needs a second person's approval.",
         requires_approval=True,
         reversible=True,
-        draft_roles=TICKET_DRAFT_ROLES,
+        draft_access=WORK,
     ),
 }
 
@@ -86,17 +90,15 @@ def current_value(action: ChangeAction, ticket: Ticket) -> str | None:
     return None
 
 
-def may_draft(action: ChangeAction, roles: frozenset[str]) -> bool:
-    return bool(roles & set(POLICIES[action].draft_roles))
+def may_draft(action: ChangeAction, category: str, roles: frozenset[str]) -> bool:
+    return ticket_access(roles, category) >= POLICIES[action].draft_access
 
 
 def approver_roles(action: ChangeAction, category: str) -> tuple[str, ...]:
     """Roles that may approve; empty when the action needs no approval."""
     if not POLICIES[action].requires_approval:
         return ()
-    if category.casefold() == "security":
-        return SECURITY_TICKET_APPROVER_ROLES
-    return TICKET_APPROVER_ROLES
+    return roles_with_access(category, MANAGE)
 
 
 def may_approve(
@@ -107,4 +109,8 @@ def may_approve(
     is_author: bool,
 ) -> bool:
     """Never the author: a second pair of eyes is the point of approval."""
-    return not is_author and bool(roles & set(approver_roles(action, category)))
+    return (
+        not is_author
+        and POLICIES[action].requires_approval
+        and ticket_access(roles, category) >= MANAGE
+    )

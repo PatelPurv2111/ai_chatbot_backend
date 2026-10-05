@@ -24,6 +24,7 @@ from fastapi import Depends, HTTPException, status
 from app.core.authorization import CurrentUser
 from app.core.config import Settings, get_settings
 from app.core.metrics import TICKET_CHANGES
+from app.core.roles import MANAGE, READ, TICKET_CATEGORIES, ticket_access
 from app.domain.changes.model import ChangeRecord
 from app.domain.changes.policy import (
     POLICIES,
@@ -82,7 +83,10 @@ class ChangeService:
 
     # --- Reading -------------------------------------------------------------------
 
-    def policy(self, user: CurrentUser) -> ChangePolicy:
+    def policy(self, user: CurrentUser, category: str | None = None) -> ChangePolicy:
+        """What this user may do on tickets of ``category``; with no category,
+        on any ticket they can reach."""
+        categories = (category,) if category else TICKET_CATEGORIES
         return ChangePolicy(
             enabled=self._settings.ticket_writes_enabled and self._writer is not None,
             approval_hours=self._settings.ticket_change_approval_hours,
@@ -94,20 +98,25 @@ class ChangeService:
                     requires_approval=policy.requires_approval,
                     reversible=policy.reversible,
                     options=list(options(policy.action)),
-                    allowed=may_draft(policy.action, user.roles),
+                    allowed=any(
+                        may_draft(policy.action, name, user.roles)
+                        for name in categories
+                    ),
                 )
                 for policy in POLICIES.values()
             ],
             can_approve=any(
-                bool(user.roles & set(approver_roles(action, "Network")))
-                for action in POLICIES
+                ticket_access(user.roles, name) >= MANAGE for name in categories
             ),
+            access=ticket_access(user.roles, category).label if category else None,
         )
 
     def can_see(self, user: CurrentUser, record: ChangeRecord) -> bool:
         """Same rule as reading the ticket itself."""
         return (
-            record.customer_id in user.customer_ids and record.site_id in user.site_ids
+            record.customer_id in user.customer_ids
+            and record.site_id in user.site_ids
+            and ticket_access(user.roles, record.category) >= READ
         )
 
     async def get(self, user: CurrentUser, change_id: uuid.UUID) -> ChangeRecord:
@@ -172,9 +181,10 @@ class ChangeService:
 
         ticket = await self._ticket_for(user, request.ticket_id)
         action: ChangeAction = request.action
-        if not may_draft(action, user.roles):
+        if not may_draft(action, ticket.category, user.roles):
             raise HTTPException(
-                status.HTTP_403_FORBIDDEN, "Your role cannot make this change"
+                status.HTTP_403_FORBIDDEN,
+                f"Your role cannot make this change on {ticket.category} tickets",
             )
         value, previous = self._validate_value(action, request.value, ticket)
         reason = (request.reason or "").strip() or None
@@ -547,7 +557,7 @@ class ChangeService:
                     and policy.reversible
                     and record.previous_value is not None
                     and record.reverted_by_id is None
-                    and may_draft(record.action, user.roles)
+                    and may_draft(record.action, record.category, user.roles)
                 ),
             ),
         )

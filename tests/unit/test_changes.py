@@ -5,6 +5,7 @@ confirmation; status and priority changes need a second person; the same request
 sent twice changes one thing; and a ticket that moved on is never overwritten.
 """
 
+import asyncio
 import uuid
 from collections.abc import Iterator
 
@@ -12,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.core.development_identities import DEVELOPMENT_USERS
 from app.core.metrics import TICKET_CHANGES
 from app.domain.tickets.provider import TicketChangedElsewhere, TicketProviderError
 from app.integrations.development import tickets as development_tickets
@@ -19,6 +21,12 @@ from app.integrations.development.tickets import DevelopmentTicketProvider
 from app.main import app
 from app.repositories.changes import MemoryChangeRepository
 from app.services.changes import ChangeService, get_change_service, get_ticket_writer
+from app.services.chat_tools import (
+    DraftChangeArgs,
+    SourceBook,
+    ToolContext,
+    draft_ticket_change,
+)
 from app.services.tickets import TicketService
 from tests.conftest import MemoryAuditRecorder
 
@@ -679,3 +687,111 @@ def test_change_history_of_an_unreachable_ticket_is_a_404(api: TestClient) -> No
     response = api.get("/api/v1/tickets/INC-1035/changes", headers=as_user("kuldeep"))
 
     assert response.status_code == 404
+
+
+# --- Category access (app/core/roles.py) ---------------------------------------------
+
+
+def test_read_only_category_can_be_read_but_not_changed(api: TestClient) -> None:
+    # Tushar (regional delivery manager) reaches bravo-central's security tickets.
+    ticket = api.get("/api/v1/tickets/INC-1035", headers=as_user("tushar"))
+    comment = api.post(
+        CHANGES,
+        json={"ticket_id": "INC-1035", "action": "add_comment", "value": "Noted."},
+        headers=as_user("tushar"),
+    )
+
+    assert ticket.status_code == 200
+    assert comment.status_code == 403
+    assert "Security" in comment.json()["detail"]
+
+
+def test_a_coordinator_comments_but_cannot_change_status(api: TestClient) -> None:
+    comment = draft(api, "coordinator")
+    status_change = api.post(
+        CHANGES,
+        json={
+            "ticket_id": "INC-1042",
+            "action": "set_status",
+            "value": "Resolved",
+            "reason": "Customer confirmed it works.",
+        },
+        headers=as_user("coordinator"),
+    )
+
+    assert comment["status"] == "draft"
+    assert status_change.status_code == 403
+
+
+def test_the_soc_lead_cannot_approve_a_network_change(api: TestClient) -> None:
+    change = status_draft(api, "kuldeep")
+    api.post(
+        f"{CHANGES}/{change['id']}/confirm",
+        json={"confirm": True},
+        headers=as_user("kuldeep"),
+    )
+
+    refused = api.post(
+        f"{CHANGES}/{change['id']}/approve",
+        json={"confirm": True},
+        headers=as_user("tanmay"),
+    )
+    allowed = api.post(
+        f"{CHANGES}/{change['id']}/approve",
+        json={"confirm": True},
+        headers=as_user("projecthead"),
+    )
+
+    assert refused.status_code == 403
+    assert allowed.status_code == 200, allowed.text
+
+
+def test_approver_list_follows_the_category(api: TestClient) -> None:
+    change = status_draft(api, "kuldeep")
+
+    assert change["approver_roles"] == [
+        "managing_director",
+        "project_head",
+        "noc_team_lead",
+        "regional_delivery_manager",
+    ]
+
+
+def test_the_policy_for_one_category(api: TestClient) -> None:
+    network = api.get(
+        f"{CHANGES}/policy", params={"category": "Network"}, headers=as_user("kuldeep")
+    ).json()
+    security = api.get(
+        f"{CHANGES}/policy", params={"category": "Security"}, headers=as_user("kuldeep")
+    ).json()
+
+    assert network["access"] == "manage"
+    assert network["can_approve"] is True
+    assert all(action["allowed"] for action in network["actions"])
+    assert security["access"] == "read"
+    assert security["can_approve"] is False
+    assert not any(action["allowed"] for action in security["actions"])
+
+
+def test_the_assistant_cannot_draft_outside_the_users_access(
+    repository: MemoryChangeRepository,
+) -> None:
+    context = ToolContext(
+        user=DEVELOPMENT_USERS["tushar"],
+        tickets=None,
+        knowledge=None,
+        sources=SourceBook(),
+        changes=build_service(repository),
+    )
+
+    outcome = asyncio.run(
+        draft_ticket_change(
+            context,
+            DraftChangeArgs(
+                ticket_id="INC-1035", action="add_comment", value="From chat."
+            ),
+        )
+    )
+
+    assert outcome.status == "error"
+    assert "Security" in outcome.data["error"]

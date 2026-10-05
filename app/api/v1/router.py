@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    auth,
     changes,
     chat,
     development,
@@ -8,6 +9,7 @@ from app.api.v1 import (
     me,
     suggestions,
     tickets,
+    users,
 )
 from app.core.limits import LoginLimited, ReadLimited
 
@@ -22,5 +24,8 @@ router.include_router(knowledge.router, dependencies=reads)
 router.include_router(suggestions.router, dependencies=reads)
 router.include_router(chat.router, dependencies=reads)
 router.include_router(me.router, dependencies=reads)
+router.include_router(users.router, dependencies=reads)
+# Signing in is unauthenticated, so each auth route carries its own limit.
+router.include_router(auth.router)
 # Unauthenticated: limited per client address instead.
 router.include_router(development.router, dependencies=[LoginLimited])

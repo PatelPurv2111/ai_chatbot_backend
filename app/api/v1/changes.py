@@ -70,9 +70,14 @@ async def _audit(
 
 
 @router.get("/policy", response_model=ChangePolicy)
-async def change_policy(user: Reader, service: Service) -> ChangePolicy:
-    """What changes exist and what this user may do. Drives the change form."""
-    return service.policy(user)
+async def change_policy(
+    user: Reader,
+    service: Service,
+    category: Annotated[str | None, Query(max_length=128)] = None,
+) -> ChangePolicy:
+    """What changes exist and what this user may do, on tickets of ``category``
+    when given. Drives the change form."""
+    return service.policy(user, category)
 
 
 @router.get("", response_model=TicketChangeList)

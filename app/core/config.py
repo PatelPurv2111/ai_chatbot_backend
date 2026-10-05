@@ -1,8 +1,11 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_SECRET_LENGTH = 32
+DEVELOPMENT_SIGNING_KEY = "development-only-signing-key-never-use-in-production"
 
 
 class Settings(BaseSettings):
@@ -29,10 +32,15 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://127.0.0.1:6333"
     ollama_url: str = "http://127.0.0.1:11434"
 
-    oidc_issuer: str | None = None
-    oidc_audience: str | None = None
-    # Optional override; otherwise discovered from the issuer's OIDC metadata.
-    oidc_jwks_url: str | None = None
+    # Signs sign-in tokens. Required outside development: at least 32 random
+    # characters, e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+    # Changing it signs everybody out.
+    auth_secret_key: SecretStr | None = None
+    # How long a sign-in lasts before the user must sign in again.
+    auth_token_minutes: int = 480
+    # Wrong passwords in a row before the account is locked for a while.
+    auth_max_failed_logins: int = 5
+    auth_lockout_minutes: int = 15
 
     llm_provider: str = "ollama"
     llm_base_url: str = "http://127.0.0.1:11434/v1"
@@ -96,7 +104,7 @@ class Settings(BaseSettings):
     rate_limit_changes_per_hour: int = 60
     # Searching and reading tickets, knowledge and changes.
     rate_limit_reads_per_minute: int = 120
-    # Development sign-in, counted per client address rather than per user.
+    # Sign-in attempts, counted per client address rather than per user.
     rate_limit_login_per_minute: int = 20
     # Sent only over HTTPS, so local HTTP development is unaffected. Two years.
     hsts_seconds: int = 63072000
@@ -104,6 +112,16 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         return self.app_env == "development"
+
+    @property
+    def token_signing_key(self) -> str | None:
+        """The key that signs sign-in tokens; ``None`` when sign-in is unusable."""
+        key = self.auth_secret_key.get_secret_value() if self.auth_secret_key else ""
+        # An empty AUTH_SECRET_KEY= in .env means "not set".
+        if key:
+            return key if len(key) >= MIN_SECRET_LENGTH else None
+        # A fixed key keeps local sessions alive across reloads. Never in production.
+        return DEVELOPMENT_SIGNING_KEY if self.is_development else None
 
 
 @lru_cache
