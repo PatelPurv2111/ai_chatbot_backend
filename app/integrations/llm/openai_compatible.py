@@ -46,6 +46,7 @@ class OpenAICompatibleChatModel:
         api_key: str | None,
         timeout_seconds: float,
         temperature: float,
+        max_output_tokens: int = 1024,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.name = model
@@ -53,6 +54,7 @@ class OpenAICompatibleChatModel:
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._timeout = timeout_seconds
         self._temperature = temperature
+        self._max_output_tokens = max_output_tokens
         self._transport = transport
 
     async def complete(
@@ -62,6 +64,7 @@ class OpenAICompatibleChatModel:
             "model": self.name,
             "messages": [_message(message) for message in messages],
             "temperature": self._temperature,
+            "max_tokens": self._max_output_tokens,
         }
         if tools:
             payload["tools"] = [tool_schema(tool) for tool in tools]

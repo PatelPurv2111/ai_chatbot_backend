@@ -720,6 +720,8 @@ def test_ollama_adapter_parses_tool_calls_and_sends_context_size() -> None:
     assert reply.tool_calls[0].name == "ticket_details"
     assert reply.tool_calls[0].arguments == {"ticket_id": "INC-1"}
     assert seen["options"]["num_ctx"] == 8192
+    assert seen["options"]["num_predict"] == 1024
+    assert seen["options"]["repeat_penalty"] == 1.1
     assert seen["stream"] is False
     assert seen["tools"][0]["function"]["name"] == "ticket_details"
 

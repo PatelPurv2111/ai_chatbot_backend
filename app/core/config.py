@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 120.0
     llm_context_tokens: int = 8192
     llm_temperature: float = 0.1
+    # Hard cap on one reply. Without it a small model that starts repeating
+    # itself keeps going until the context window is full.
+    llm_max_output_tokens: int = 1024
+    # Ollama only: above 1.0 discourages the model from looping on the same lines.
+    llm_repeat_penalty: float = 1.1
     # Model rounds that may request tools before a final answer is forced.
     chat_max_tool_rounds: int = 4
     chat_tool_timeout_seconds: float = 20.0

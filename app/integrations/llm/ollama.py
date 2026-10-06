@@ -79,12 +79,20 @@ class OllamaChatModel:
         timeout_seconds: float,
         context_tokens: int,
         temperature: float,
+        max_output_tokens: int = 1024,
+        repeat_penalty: float = 1.1,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.name = model
         self._url = base_url.rstrip("/") + "/api/chat"
         self._timeout = timeout_seconds
-        self._options = {"num_ctx": context_tokens, "temperature": temperature}
+        self._options = {
+            "num_ctx": context_tokens,
+            "temperature": temperature,
+            # Ollama's default of -1 means no limit.
+            "num_predict": max_output_tokens,
+            "repeat_penalty": repeat_penalty,
+        }
         self._transport = transport
 
     def _payload(

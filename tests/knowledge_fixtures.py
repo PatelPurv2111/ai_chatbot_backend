@@ -1,7 +1,10 @@
 """Shared knowledge test doubles: a tiny deterministic embedder and an importer
 wired to in-memory Qdrant and an in-memory document repository."""
 
+import atexit
 import math
+import shutil
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -13,7 +16,31 @@ from app.rag.retrieval.store import KnowledgeStore
 from app.repositories.knowledge import MemoryDocumentRepository
 from tests.conftest import MemoryAuditRecorder
 
-SAMPLES = Path(__file__).resolve().parents[1] / "knowledge_base"
+KNOWLEDGE_BASE = Path(__file__).resolve().parents[1] / "knowledge_base"
+
+
+def _sample_folder() -> Path:
+    """A copy of knowledge_base/ holding only the tracked sample-*.pdf documents, so
+    real PDFs added for local use never change what the tests see."""
+    target = Path(tempfile.mkdtemp(prefix="knowledge_samples_"))
+    atexit.register(shutil.rmtree, target, ignore_errors=True)
+    header, *rows = (
+        (KNOWLEDGE_BASE / "manifest.csv").read_text(encoding="utf-8").splitlines()
+    )
+    samples = [
+        row for row in rows if Path(row.split(",", 1)[0]).name.startswith("sample-")
+    ]
+    for row in samples:
+        file = row.split(",", 1)[0]
+        (target / file).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(KNOWLEDGE_BASE / file, target / file)
+    (target / "manifest.csv").write_text(
+        "\n".join([header, *samples]) + "\n", encoding="utf-8"
+    )
+    return target
+
+
+SAMPLES = _sample_folder()
 
 
 class HashingEmbedder:
