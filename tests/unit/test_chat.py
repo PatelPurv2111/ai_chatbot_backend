@@ -308,6 +308,37 @@ def test_knowledge_tool_respects_document_access(api: TestClient) -> None:
     assert "Network Troubleshooting Runbook - North Site" not in titles
 
 
+def test_how_to_answered_from_memory_is_replaced_by_a_document_search(
+    api: TestClient,
+) -> None:
+    model = use_model(
+        ScriptedModel(
+            ModelReply("Use `lldp enable` from general best practice."),
+            ModelReply("Check the uplink first [1]."),
+        )
+    )
+
+    body = ask(
+        api,
+        "How do I troubleshoot LNK-DOWN-17?",
+        headers={"X-Development-User": "kuldeep"},
+    )
+
+    answer = body["assistant_message"]
+    assert [c["name"] for c in answer["tool_calls"]] == ["search_knowledge"]
+    assert answer["content"] == "Check the uplink first [1]."
+    # The invented draft is not shown back to the model as its own words.
+    assert "lldp enable" not in str(model.requests[-1][0])
+
+
+def test_small_talk_is_answered_without_a_forced_search(api: TestClient) -> None:
+    use_model(ScriptedModel(ModelReply("Hello! How can I help?")))
+
+    body = ask(api, "Hello")
+
+    assert body["assistant_message"]["tool_calls"] == []
+
+
 def test_tool_rounds_are_capped_and_an_answer_is_forced(api: TestClient) -> None:
     model = use_model(ScriptedModel(ModelReply("", (call("find_tickets", {}),))))
 

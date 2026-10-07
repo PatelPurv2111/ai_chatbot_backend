@@ -118,6 +118,19 @@ INSTRUCTIONS_REFUSAL = (
     "policies you have access to."
 )
 UNVERIFIED_TICKET = "[unverified ticket]"
+# Questions that must be answered from approved documents, never from memory.
+PROCEDURE_QUESTION = re.compile(
+    r"\b(how (do|to|can|should|would)|configur\w*|enable|disable|set up|setup|"
+    r"steps?|commands?|procedures?|runbooks?|polic(y|ies)|troubleshoot\w*|"
+    r"error|reason code|default)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_for_procedure(question: str) -> bool:
+    return bool(PROCEDURE_QUESTION.search(question))
+
+
 # Ticket numbers only; error codes such as VPN-809 or LNK-DOWN-17 are left alone.
 TICKET_ID = re.compile(r"\b(?:INC|SR|REQ|RITM|CHG|PRB)-\d{1,8}\b")
 
@@ -327,11 +340,29 @@ class ChatOrchestrator:
                 parsed := _json_tool_call(reply.content, set(self._tools))
             ):
                 calls = (parsed,)
+            drafted = reply.content
+            if (
+                not calls
+                and not records
+                and "search_knowledge" in {t.name for t in allowed}
+                and asks_for_procedure(question)
+            ):
+                # Small models sometimes answer a how-to from memory and invent
+                # commands. Discard that draft and search the documents for it.
+                yield TextReset()
+                calls = (
+                    ToolCall(
+                        id=f"auto-{uuid.uuid4().hex[:12]}",
+                        name="search_knowledge",
+                        arguments={"query": " ".join(question.split())[:300]},
+                    ),
+                )
+                drafted = ""
             if not calls:
                 content = reply.content
                 break
             calls = calls[:MAX_CALLS_PER_ROUND]
-            messages.append(ModelMessage("assistant", reply.content, tool_calls=calls))
+            messages.append(ModelMessage("assistant", drafted, tool_calls=calls))
             for call in calls:
                 yield ToolStarted(
                     call.id,
