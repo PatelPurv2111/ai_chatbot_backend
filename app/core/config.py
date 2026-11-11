@@ -74,9 +74,12 @@ class Settings(BaseSettings):
     knowledge_collection: str = "knowledge_chunks"
     knowledge_chunk_size: int = 900
     knowledge_chunk_overlap: int = 150
+    # Maximum chunks retrieved before reranking, independent of final UI limit.
+    knowledge_candidate_count: int = Field(default=40, ge=1, le=200)
     # Minimum BGE-M3 cosine similarity for the meaning-based half of hybrid search.
-    # Measured on the samples: relevant passages 0.46-0.68, unrelated at most 0.32.
-    knowledge_min_similarity: float = 0.42
+    # Provisional live-sweep cutoff: all 7 supported and neither of 2 unsupported
+    # queries returned an empty result at 0.54; validate against more documents.
+    knowledge_min_similarity: float = 0.54
     # Load the embedding model in the background at startup so the first search
     # does not wait ~20 s.
     embedding_warmup: bool = True

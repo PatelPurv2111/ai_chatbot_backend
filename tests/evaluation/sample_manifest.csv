@@ -1,0 +1,7 @@
+file,title,customer_id,site_id,classification,owner
+network/sample-network-troubleshooting-runbook.pdf,Network Troubleshooting Runbook - North Site,customer-alpha,alpha-north,internal,NOC
+infrastructure/sample-vpn-access-procedure.pdf,VPN Access Procedure - West Site,customer-alpha,alpha-west,internal,Support
+soc/sample-siem-alert-triage-playbook.pdf,SIEM Alert Triage Playbook,customer-bravo,bravo-central,restricted,SOC
+network/sample-wireless-site-survey-guide.pdf,Wireless Site Survey Guide,customer-alpha,*,internal,Facilities
+firewall/sample-firewall-change-procedure.pdf,Firewall Change Procedure,customer-alpha,*,restricted,NOC
+company/sample-it-acceptable-use-policy.pdf,IT Acceptable Use Policy,*,*,public,IT

@@ -65,7 +65,7 @@
 - Frontend repository: `ai_chatbot_frontend`.
 - Backend repository: `ai_chatbot_backend`.
 - Installed and verified Git, Node.js, Python 3.12, Docker Desktop, and Ollama.
-- Installed FastAPI and required backend libraries in `ai_backend\.venv`.
+- Installed FastAPI and required backend libraries in `ai_backend\.venv312` (Python 3.12).
 - Installed frontend libraries, Tailwind CSS, shadcn/ui, and supporting UI packages.
 - Verified Ollama locally. Selected chat model changed to `qwen2.5:3b` (2026-09-28); pull it with `ollama pull qwen2.5:3b`.
 - Added backend `.env.example`, `README.md`, `requirements.txt`, and minimal FastAPI startup entry point.

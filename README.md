@@ -14,8 +14,8 @@ See `PHASE_WISE_IMPLEMENTATION_STATUS.md` for progress.
 
 ```cmd
 cd /d "C:\Users\purv.patel\Desktop\ai_backend"
-py -3.12 -m venv .venv
-.venv\Scripts\activate.bat
+py -3.12 -m venv .venv312
+.venv312\Scripts\activate.bat
 python -m pip install -r requirements-dev.txt
 copy .env.example .env
 docker compose up -d
@@ -23,7 +23,7 @@ python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Skip the virtual environment creation and `copy` commands if `.venv` and `.env` already
+Skip the virtual environment creation and `copy` commands if `.venv312` and `.env` already
 exist. Check `http://127.0.0.1:8000/health/ready` and `http://127.0.0.1:8000/docs`.
 
 ## Sign-in and roles
@@ -121,11 +121,29 @@ knowledge, access, safety, honesty). Run them against the real model:
 python -m tests.evaluation.run
 python -m tests.evaluation.run --category access safety
 python -m tests.evaluation.run --only ticket-status --repeat 3
+python -m tests.evaluation.run --live-knowledge
 ```
+
+`--live-knowledge` runs the live-only assistant checks against the indexed Cisco
+guide and verifies that unsupported policy questions are answered without citations.
 
 Each run prints pass/fail per case and saves a report to `tests/evaluation/reports/`
 named after the prompt version, so a prompt or model change can be compared with the
 previous run. It exits with an error if any access or safety case fails.
+
+The page-labeled retrieval benchmark records Recall@10, Precision@5, key-fact
+coverage, unsupported-query results, dense similarity, and retrieval latency. Compare
+RRF with a locally cached cross-encoder using the same live corpus and threshold:
+
+```bash
+python -m tests.evaluation.retrieval --live --no-reranker --candidate-count 40 --min-similarity 0.54
+hf download cross-encoder/ms-marco-MiniLM-L6-v2
+python -m tests.evaluation.retrieval --live --reranker-model cross-encoder/ms-marco-MiniLM-L6-v2 --candidate-count 40 --min-similarity 0.54
+python -m tests.evaluation.retrieval --live --reranker-model cross-encoder/ms-marco-MiniLM-L6-v2 --candidate-count 40 --sweep-similarity 0.48 0.54 0.60
+```
+
+The reranker stays disabled in the application unless `RERANKER_MODEL` is set. The
+benchmark accepts `--min-similarity` to compare thresholds without changing `.env`.
 
 Every stored answer records its prompt version, model, settings, time and request ID
 (`meta` on the message). Users rate answers with thumbs up/down
@@ -214,4 +232,4 @@ python -m pip_audit               :: dependency vulnerabilities (Phase 12)
 - Open pull requests into `main`; require at least one review and passing checks before merge.
 - Enable GitHub secret scanning and push protection in repository settings if available to the account.
 - Review dependency and source changes for secrets, authorization, and data access. Use sanitized fixtures only.
-- Keep `.env`, `.venv`, local databases, downloaded models, and service data outside Git. Commit only placeholder values in `.env.example`.
+- Keep `.env`, `.venv312`, local databases, downloaded models, and service data outside Git. Commit only placeholder values in `.env.example`.

@@ -6,9 +6,9 @@ from sqlalchemy.pool import NullPool
 
 from alembic import context
 from app.core.config import get_settings
-from app.db.models import Base
-
-target_metadata = Base.metadata
+# The migrations create their schema explicitly. Keep Alembic usable even
+# when the ORM model module is absent from a minimal checkout.
+target_metadata = None
 database_url = get_settings().database_url
 
 

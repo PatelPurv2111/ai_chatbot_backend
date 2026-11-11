@@ -308,6 +308,29 @@ def test_knowledge_tool_respects_document_access(api: TestClient) -> None:
     assert "Network Troubleshooting Runbook - North Site" not in titles
 
 
+def test_knowledge_tool_gives_model_full_passage_but_keeps_citation_snippet_short(
+    api: TestClient,
+) -> None:
+    model = use_model(
+        ScriptedModel(
+            ModelReply(
+                "",
+                (call("search_knowledge", {"query": "LNK-DOWN-17 uplink failover"}),),
+            ),
+            ModelReply("Check the uplink first [1]."),
+        )
+    )
+
+    body = ask(
+        api, "What do I do for LNK-DOWN-17?", headers={"X-Development-User": "kuldeep"}
+    )
+
+    passage = model.tool_results()[0]["result"]["passages"][0]
+    citation = body["assistant_message"]["citations"][0]
+    assert len(passage["text"]) > len(citation["snippet"])
+    assert citation["snippet"]
+
+
 def test_how_to_answered_from_memory_is_replaced_by_a_document_search(
     api: TestClient,
 ) -> None:
@@ -329,6 +352,28 @@ def test_how_to_answered_from_memory_is_replaced_by_a_document_search(
     assert answer["content"] == "Check the uplink first [1]."
     # The invented draft is not shown back to the model as its own words.
     assert "lldp enable" not in str(model.requests[-1][0])
+
+
+def test_document_guide_question_is_searched_before_answering(api: TestClient) -> None:
+    model = use_model(
+        ScriptedModel(
+            ModelReply("Cisco offers inline and bypass deployment formats."),
+            ModelReply("The approved documents available to me do not cover that."),
+        )
+    )
+
+    body = ask(
+        api,
+        "According to the guide, what deployment formats does Cisco offer for IPS?",
+        headers={"X-Development-User": "kuldeep"},
+    )
+
+    answer = body["assistant_message"]
+    assert [call["name"] for call in answer["tool_calls"]] == ["search_knowledge"]
+    assert answer["content"] == (
+        "The approved documents available to me do not cover that."
+    )
+    assert "inline and bypass" not in str(model.requests[-1][0])
 
 
 def test_small_talk_is_answered_without_a_forced_search(api: TestClient) -> None:

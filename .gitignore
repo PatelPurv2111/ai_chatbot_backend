@@ -1,5 +1,6 @@
 # Python virtual environments
 .venv/
+.venv312/
 venv/
 
 # Environment variables and secrets

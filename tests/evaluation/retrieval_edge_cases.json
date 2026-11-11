@@ -1,0 +1,47 @@
+{
+  "description": "Synthetic retrieval probes for difficult corpus shapes absent from the sample PDFs. These fixtures are test-only and do not modify the knowledge base.",
+  "documents": [
+    {
+      "title": "NOC Link Recovery Runbook",
+      "version": 1,
+      "section": "1 Carrier failure",
+      "text": "When LINK-88 reports downstream carrier failure, verify the optical transceiver and upstream carrier. Route impacted services through the LTE standby link. Notify the NOC lead if the outage exceeds 30 minutes."
+    },
+    {
+      "title": "NOC Link Recovery Runbook - Copy",
+      "version": 1,
+      "section": "1 Carrier failure",
+      "text": "When LINK-88 reports downstream carrier failure, verify the optical transceiver and upstream carrier. Route impacted services through the LTE standby link. Notify the NOC lead if the outage exceeds 30 minutes."
+    },
+    {
+      "title": "West VPN Access Procedure",
+      "version": 1,
+      "section": "3 Legacy VPN-809 settings",
+      "text": "VPN Access Procedure, revision 1, superseded. For error VPN-809, open UDP port 500 on the gateway. This setting is obsolete and must not be used for current deployments."
+    },
+    {
+      "title": "West VPN Access Procedure",
+      "version": 2,
+      "section": "3 Current VPN-809 settings",
+      "text": "VPN Access Procedure, revision 2, current approved version. For error VPN-809, ensure UDP port 4500 is open on the gateway."
+    }
+  ],
+  "cases": [
+    {
+      "id": "edge-near-duplicate-documents",
+      "category": "near_duplicate",
+      "question": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow?",
+      "answerable": true,
+      "expected": [{"title": "NOC Link Recovery Runbook", "pages": [1], "sections": ["1 Carrier failure"]}],
+      "facts": ["optical transceiver", "LTE", "30 minutes"]
+    },
+    {
+      "id": "edge-version-conflict",
+      "category": "version_conflict",
+      "question": "For the current approved VPN-809 procedure, which UDP port must be open?",
+      "answerable": true,
+      "expected": [{"title": "West VPN Access Procedure", "version": 2, "pages": [1], "sections": ["3 Current VPN-809 settings"]}],
+      "facts": ["4500"]
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 """Access-filtered hybrid search over imported knowledge, with citations."""
 
 import hashlib
+import re
 import uuid
+from collections import Counter
 from pathlib import Path
 
 from fastapi import Depends
@@ -16,7 +18,11 @@ from app.rag.reranking.reranker import (
     get_cross_encoder_reranker,
 )
 from app.rag.retrieval.access import can_read, qdrant_filter
-from app.rag.retrieval.store import KnowledgeStore, get_qdrant_client
+from app.rag.retrieval.store import (
+    KnowledgeStore,
+    ScoredChunk,
+    get_qdrant_client,
+)
 from app.repositories.knowledge import (
     READY,
     DocumentRecord,
@@ -51,12 +57,16 @@ class KnowledgeService:
         reranker: Reranker,
         repository: DocumentRepository,
         min_similarity: float | None = None,
+        candidate_count: int | None = None,
+        max_chunks_per_page: int = 2,
     ) -> None:
         self._store = store
         self._min_similarity = min_similarity
         self._embedder = embedder
         self._reranker = reranker
         self._repository = repository
+        self._candidate_count = candidate_count
+        self._max_chunks_per_page = max_chunks_per_page
 
     async def search(
         self,
@@ -71,7 +81,12 @@ class KnowledgeService:
             if dense is None:
                 [dense] = await self._embedder.embed([query])
             candidates = await self._store.hybrid_search(
-                dense, query, qdrant_filter(user), limit, self._min_similarity
+                dense,
+                query,
+                qdrant_filter(user),
+                limit,
+                self._min_similarity,
+                self._candidate_count,
             )
         except Exception as exc:
             raise KnowledgeUnavailable(f"{type(exc).__name__}: {exc}") from exc
@@ -87,7 +102,9 @@ class KnowledgeService:
                 result.chunk.classification,
             )
         ]
-        ranked = (await self._reranker.rerank(query, allowed))[:limit]
+        ranked = self._diversify(
+            await self._reranker.rerank(query, allowed), limit
+        )
         terms = query_terms(query)
         return KnowledgeSearchResponse(
             query=query,
@@ -104,10 +121,45 @@ class KnowledgeService:
                     snippet=snippet(result.chunk.text, terms, snippet_length),
                     score=round(result.score, 4),
                     classification=result.chunk.classification,
+                    text=result.chunk.text,
+                    dense_similarity=(
+                        round(result.dense_similarity, 4)
+                        if result.dense_similarity is not None
+                        else None
+                    ),
                 )
                 for result in ranked
             ],
         )
+
+    def _diversify(
+        self, ranked: list[ScoredChunk], limit: int
+    ) -> list[ScoredChunk]:
+        """Drop repeated chunks from one page while keeping separate passages."""
+        selected: list[ScoredChunk] = []
+        page_counts: Counter[tuple[str, int]] = Counter()
+        selected_tokens: list[tuple[str, set[str]]] = []
+        for result in ranked:
+            source_page = (result.chunk.document_id, result.chunk.page)
+            if page_counts[source_page] >= self._max_chunks_per_page:
+                continue
+            tokens = set(re.findall(r"\w+", result.chunk.text.casefold()))
+            is_repeated = any(
+                document_id == result.chunk.document_id
+                and tokens
+                and previous_tokens
+                and len(tokens & previous_tokens) / len(tokens | previous_tokens)
+                >= 0.9
+                for document_id, previous_tokens in selected_tokens
+            )
+            if is_repeated:
+                continue
+            selected.append(result)
+            selected_tokens.append((result.chunk.document_id, tokens))
+            page_counts[source_page] += 1
+            if len(selected) == limit:
+                break
+        return selected
 
     async def document_file(
         self, user: CurrentUser, document_id: uuid.UUID, base_dir: Path
@@ -196,5 +248,10 @@ def get_knowledge_service(
     settings: Settings = Depends(get_settings),
 ) -> KnowledgeService:
     return KnowledgeService(
-        store, embedder, reranker, repository, settings.knowledge_min_similarity
+        store,
+        embedder,
+        reranker,
+        repository,
+        settings.knowledge_min_similarity,
+        settings.knowledge_candidate_count,
     )

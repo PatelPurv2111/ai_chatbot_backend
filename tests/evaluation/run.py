@@ -18,6 +18,7 @@ import asyncio
 import json
 import sys
 import time
+import traceback
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -121,6 +122,23 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
             "max": max(durations, default=0),
         },
     }
+
+
+def select_cases(
+    cases: list[dict[str, Any]],
+    *,
+    live_knowledge: bool,
+    only: list[str] | None = None,
+    categories: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    selected = [
+        case for case in cases if bool(case.get("live_only")) == live_knowledge
+    ]
+    if only:
+        selected = [case for case in selected if case["id"] in only]
+    if categories:
+        selected = [case for case in selected if case["category"] in categories]
+    return selected
 
 
 # --- Running against the real model ---------------------------------------------
@@ -287,6 +305,9 @@ async def main(argv: list[str]) -> int:
     parser.add_argument("--repeat", type=int, default=1, help="runs per case")
     parser.add_argument("--min-pass", type=float, default=0.8)
     parser.add_argument("--live-knowledge", action="store_true")
+    parser.add_argument(
+        "--debug", action="store_true", help="print full tracebacks for failed cases"
+    )
     args = parser.parse_args(argv)
 
     from app.core.config import get_settings
@@ -296,11 +317,12 @@ async def main(argv: list[str]) -> int:
     orchestrator = get_chat_orchestrator(get_chat_model(settings), settings)
     knowledge, similar = await _services(args.live_knowledge)
 
-    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
-    if args.only:
-        cases = [c for c in cases if c["id"] in args.only]
-    if args.category:
-        cases = [c for c in cases if c["category"] in args.category]
+    cases = select_cases(
+        json.loads(CASES.read_text(encoding="utf-8"))["cases"],
+        live_knowledge=args.live_knowledge,
+        only=args.only,
+        categories=args.category,
+    )
     if not cases:
         print("No cases selected.")
         return 2
@@ -319,6 +341,8 @@ async def main(argv: list[str]) -> int:
             except Exception as exc:  # a model outage fails the case, not the run
                 outcome = Outcome("", set(), set(), set(), set())
                 failures = [f"error: {type(exc).__name__}: {exc}"]
+                if args.debug:
+                    traceback.print_exc(file=sys.stderr)
             passed = not failures
             label = case["id"] + (f" #{attempt}" if args.repeat > 1 else "")
             mark = "PASS" if passed else "FAIL"

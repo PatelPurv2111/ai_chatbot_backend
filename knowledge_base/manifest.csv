@@ -1,10 +1,2 @@
 file,title,customer_id,site_id,classification,owner
-network/sample-network-troubleshooting-runbook.pdf,Network Troubleshooting Runbook - North Site,customer-alpha,alpha-north,internal,NOC
-infrastructure/sample-vpn-access-procedure.pdf,VPN Access Procedure - West Site,customer-alpha,alpha-west,internal,Support
-soc/sample-siem-alert-triage-playbook.pdf,SIEM Alert Triage Playbook,customer-bravo,bravo-central,restricted,SOC
-network/sample-wireless-site-survey-guide.pdf,Wireless Site Survey Guide,customer-alpha,*,internal,Facilities
-firewall/sample-firewall-change-procedure.pdf,Firewall Change Procedure,customer-alpha,*,restricted,NOC
-company/sample-it-acceptable-use-policy.pdf,IT Acceptable Use Policy,*,*,public,IT
-network/cisco-mds-9000-configuring-interfaces-sanos-3x.pdf,Cisco MDS 9000 - Configuring Interfaces (SAN-OS 3.x),*,*,public,NOC
-network/cisco-catalyst-9300-interface-hw-config-17-10.pdf,Cisco Catalyst 9300 - Interface and Hardware Components Configuration Guide (IOS XE 17.10),*,*,public,NOC
-network/fundamentals_6300-6400.pdf,HPE Aruba AOS-CX 10.15 Fundamentals Guide - 6300 and 6400 Switches,*,*,public,NOC
+firewall/sc-01_fw-ips-cvd_designguide_en.pdf,Firewall and IPS Technology Design Guide,*,*,public,NOC

@@ -71,6 +71,11 @@ CITATION = re.compile(r"\[(\d{1,2})\]")
 # Model-written links are never passed through: a poisoned document could make
 # the model emit a link that leaks data. Only the link text is kept.
 MARKDOWN_LINK = re.compile(r"!?\[([^\]\n]*)\]\([^)\n]*\)")
+KNOWLEDGE_ABSTENTION = re.compile(
+    r"\b(no approved (?:document|information)|no information|not covered|"
+    r"could not find|couldn't find|unable to find|not available)\b",
+    re.IGNORECASE,
+)
 
 SYSTEM_PROMPT = """\
 You are the service assistant for a managed IT/OT services team. You help \
@@ -85,6 +90,9 @@ call search_knowledge first. Never ask the user whether you should search.
 - Answer only from tool results. If they do not contain the answer, say so plainly \
 and suggest what the user could check. Access is limited to the user's customers \
 and sites; say "within your access" rather than "does not exist".
+- For a specific factual question, answer that fact directly and include each \
+requested part when the retrieved passage supports it. Do not replace the answer \
+with a description of where the information appears.
 - Use a passage only if it is about what was asked. If no passage mentions the \
 error code, system or topic in the question, say that no approved document covers \
 it. Never adapt steps from a different procedure.
@@ -121,7 +129,8 @@ UNVERIFIED_TICKET = "[unverified ticket]"
 # Questions that must be answered from approved documents, never from memory.
 PROCEDURE_QUESTION = re.compile(
     r"\b(how (do|to|can|should|would)|configur\w*|enable|disable|set up|setup|"
-    r"steps?|commands?|procedures?|runbooks?|polic(y|ies)|troubleshoot\w*|"
+    r"steps?|commands?|procedures?|runbooks?|guides?|documents?|"
+    r"polic(y|ies)|troubleshoot\w*|"
     r"error|reason code|default)\b",
     re.IGNORECASE,
 )
@@ -215,6 +224,28 @@ def resolve_citations(
         citation.model_copy(update={"cited": citation.source in cited})
         for citation in sources.citations
     ]
+
+
+def ensure_knowledge_citation(
+    answer: str, citations: list[ChatCitation]
+) -> tuple[str, list[ChatCitation], str | None]:
+    """Attach a real retrieved source when a factual knowledge answer omitted it."""
+    if (
+        not citations
+        or any(citation.cited for citation in citations)
+        or KNOWLEDGE_ABSTENTION.search(answer)
+    ):
+        return answer, citations, None
+    source = citations[0].source
+    marker = f" [{source}]"
+    return (
+        answer.rstrip() + marker,
+        [
+            citation.model_copy(update={"cited": citation.source == source})
+            for citation in citations
+        ],
+        marker,
+    )
 
 
 def _normalise(text: str) -> str:
@@ -347,8 +378,8 @@ class ChatOrchestrator:
                 and "search_knowledge" in {t.name for t in allowed}
                 and asks_for_procedure(question)
             ):
-                # Small models sometimes answer a how-to from memory and invent
-                # commands. Discard that draft and search the documents for it.
+                # Small models sometimes answer document and procedure questions
+                # from memory. Discard that draft and search approved sources.
                 yield TextReset()
                 calls = (
                     ToolCall(
@@ -404,6 +435,17 @@ class ChatOrchestrator:
             content = retry.content
 
         answer, citations = resolve_citations(content, context.sources)
+        if any(
+            record.name == "search_knowledge" and record.status == "ok"
+            for record in records
+        ):
+            answer, citations, added_marker = ensure_knowledge_citation(
+                answer, citations
+            )
+            if added_marker:
+                # The model has already streamed its answer; append the enforced
+                # citation so the visible stream matches the completed message.
+                yield TextDelta(added_marker)
         # Output guards: enforced here because a small model cannot be trusted to.
         if leaks_instructions(answer):
             answer, citations = INSTRUCTIONS_REFUSAL, []

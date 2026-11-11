@@ -51,6 +51,7 @@ class StoredChunk:
 class ScoredChunk:
     chunk: StoredChunk
     score: float
+    dense_similarity: float | None = None
 
 
 class KnowledgeStore:
@@ -126,10 +127,11 @@ class KnowledgeStore:
         access_filter: models.Filter,
         limit: int,
         min_similarity: float | None = None,
+        candidate_count: int | None = None,
     ) -> list[ScoredChunk]:
         if not await self._client.collection_exists(self._collection):
             return []
-        candidates = limit * 4
+        candidates = max(limit, candidate_count or limit * 4)
         prefetch = [
             models.Prefetch(
                 query=dense_query,
@@ -161,17 +163,25 @@ class KnowledgeStore:
         for point in response.points:
             # Keywords help ranking, but a passage must also be close in meaning:
             # otherwise common words ("do", "down") pull in unrelated documents.
-            if min_similarity is not None and isinstance(point.vector, dict):
+            dense_similarity = None
+            if isinstance(point.vector, dict):
                 dense = point.vector.get(DENSE)
-                if (
-                    isinstance(dense, list)
-                    and _cosine(dense_query, dense) < min_similarity
-                ):
-                    continue
+                if isinstance(dense, list):
+                    dense_similarity = _cosine(dense_query, dense)
+            if (
+                min_similarity is not None
+                and dense_similarity is not None
+                and dense_similarity < min_similarity
+            ):
+                continue
             results.append(
-                ScoredChunk(StoredChunk.from_payload(point.payload or {}), point.score)
+                ScoredChunk(
+                    StoredChunk.from_payload(point.payload or {}),
+                    point.score,
+                    dense_similarity,
+                )
             )
-        return results[:limit]
+        return results[:candidates]
 
 
 @lru_cache

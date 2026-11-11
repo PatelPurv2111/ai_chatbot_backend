@@ -67,6 +67,16 @@ async def test_without_a_cut_off_both_keyword_matches_are_returned(
     assert len(results) == 2
 
 
+async def test_candidate_count_can_fetch_more_than_the_final_limit(
+    store: KnowledgeStore,
+) -> None:
+    results = await store.hybrid_search(
+        unit(1, 0.1), "uplink", ALLOW_ALL, 1, candidate_count=2
+    )
+
+    assert len(results) == 2
+
+
 async def test_collection_with_other_dimensions_is_refused(
     store: KnowledgeStore,
 ) -> None:

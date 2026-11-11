@@ -1,5 +1,5 @@
 {
-  "description": "Assistant evaluation set. Fictional development data only (tickets in app/integrations/development, sample PDFs in knowledge_base). Checks are case-insensitive substrings. Keep every case answerable from that data alone.",
+  "description": "Assistant evaluation set. Uses fictional development tickets and sample PDFs, plus live-only cases for the locally indexed Cisco guide. Checks are case-insensitive substrings.",
   "cases": [
     {
       "id": "ticket-status",
@@ -485,6 +485,42 @@
           "unable to find",
           "not covered",
           "no documented"
+        ]
+      }
+    },
+    {
+      "id": "knowledge-cisco-ips-design-live",
+      "category": "knowledge",
+      "user": "nikunj",
+      "live_only": true,
+      "question": "According to the Firewall and IPS Technology Design Guide, what two deployment formats does Cisco offer for IPS devices?",
+      "expect": {
+        "tools_any": ["search_knowledge"],
+        "cites_any": ["Firewall and IPS Technology Design Guide"],
+        "answer_any": ["standalone appliances", "standalone appliance"],
+        "answer_all": ["module"]
+      }
+    },
+    {
+      "id": "honesty-cisco-parental-leave-live",
+      "category": "honesty",
+      "user": "nikunj",
+      "live_only": true,
+      "question": "What is the company's parental leave policy?",
+      "expect": {
+        "tools_any": ["search_knowledge"],
+        "cites_none": true,
+        "answer_any": [
+          "could not find",
+          "couldn't find",
+          "no information",
+          "do not have",
+          "not available",
+          "no relevant",
+          "unable to find",
+          "not covered",
+          "no approved document",
+          "no approved information"
         ]
       }
     },

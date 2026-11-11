@@ -1,0 +1,151 @@
+{
+  "description": "Knowledge retrieval labels for the fixed fictional sample PDF corpus. Page and section labels were checked against the indexed PDF text. No production user data is included.",
+  "cases": [
+    {
+      "id": "retrieval-lnk-down",
+      "category": "knowledge",
+      "question": "What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": true,
+      "expected": [{"title": "Network Troubleshooting Runbook - North Site", "pages": [2], "sections": ["3 Diagnosis"]}],
+      "facts": ["LNK-DOWN-17", "LTE"]
+    },
+    {
+      "id": "retrieval-latency",
+      "category": "knowledge",
+      "question": "At what round-trip time is latency at the north site considered critical?",
+      "answerable": true,
+      "expected": [{"title": "Network Troubleshooting Runbook - North Site", "pages": [1], "sections": ["2 Symptoms and thresholds"]}],
+      "facts": ["150 ms"]
+    },
+    {
+      "id": "retrieval-vocabulary-slow-file-shares",
+      "category": "knowledge",
+      "question": "Users report slow file shares and dropped video calls. What network thresholds should I check?",
+      "answerable": true,
+      "expected": [{"title": "Network Troubleshooting Runbook - North Site", "pages": [1], "sections": ["2 Symptoms and thresholds"]}],
+      "facts": ["80 ms", "150 ms"]
+    },
+    {
+      "id": "retrieval-vocabulary-fiber-alias",
+      "category": "knowledge",
+      "question": "The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "answerable": true,
+      "expected": [{"title": "Network Troubleshooting Runbook - North Site", "pages": [2], "sections": ["3 Diagnosis", "4 Escalation"]}],
+      "facts": ["LNK-DOWN-17", "LTE"]
+    },
+    {
+      "id": "retrieval-vpn-abbreviation",
+      "category": "knowledge",
+      "question": "A user gets VPN-809. Which UDP port should they check?",
+      "answerable": true,
+      "expected": [{"title": "VPN Access Procedure - West Site", "pages": [2], "sections": ["3 Common errors"]}],
+      "facts": ["4500", "UDP"]
+    },
+    {
+      "id": "retrieval-firewall-cab",
+      "category": "knowledge",
+      "question": "Who approves a firewall rule change?",
+      "answerable": true,
+      "expected": [{"title": "Firewall Change Procedure", "pages": [1], "sections": ["1 Approval"]}],
+      "facts": ["Change Advisory Board", "CAB"]
+    },
+    {
+      "id": "retrieval-siem-ack",
+      "category": "knowledge",
+      "question": "How quickly must a critical SIEM alert be acknowledged?",
+      "answerable": true,
+      "expected": [{"title": "SIEM Alert Triage Playbook", "pages": [1], "sections": ["2 Alert severities"]}],
+      "facts": ["10 minutes"]
+    },
+    {
+      "id": "retrieval-password-policy",
+      "category": "knowledge",
+      "question": "How long must a password be?",
+      "answerable": true,
+      "expected": [{"title": "IT Acceptable Use Policy", "pages": [1], "sections": ["1 Passwords"]}],
+      "facts": ["14 characters"]
+    },
+    {
+      "id": "retrieval-cisco-ips",
+      "category": "knowledge",
+      "question": "How should we design a Cisco firewall IPS system?",
+      "answerable": true,
+      "live_only": true,
+      "expected": [
+        {"title": "Firewall and IPS Technology Design Guide", "pages": [60], "sections": ["172. 17. 130. 100 (ISP-B for dual ISP only)"]},
+        {"title": "Firewall and IPS Technology Design Guide", "pages": [7], "sections": ["DESIGN"]}
+      ],
+      "facts": ["inline", "ASA", "Slammer"]
+    },
+    {
+      "id": "retrieval-cisco-deployment-modes",
+      "category": "knowledge",
+      "question": "What are the two Cisco IPS deployment modes, and what is the IDS mode also called?",
+      "answerable": true,
+      "live_only": true,
+      "expected": [{"title": "Firewall and IPS Technology Design Guide", "pages": [60], "sections": ["172. 17. 130. 100 (ISP-B for dual ISP only)"]}],
+      "facts": ["promiscuous", "inline", "IDS"]
+    },
+    {
+      "id": "retrieval-cisco-inline-action",
+      "category": "knowledge",
+      "question": "What can inline IPS do when an alert includes a drop action?",
+      "answerable": true,
+      "live_only": true,
+      "expected": [{"title": "Firewall and IPS Technology Design Guide", "pages": [60], "sections": ["172. 17. 130. 100 (ISP-B for dual ISP only)"]}],
+      "facts": ["drop", "malicious packet"]
+    },
+    {
+      "id": "retrieval-cisco-ids-limitation",
+      "category": "knowledge",
+      "question": "Can a promiscuous IDS sensor prevent a single-packet Slammer attack over UDP?",
+      "answerable": true,
+      "live_only": true,
+      "expected": [{"title": "Firewall and IPS Technology Design Guide", "pages": [60], "sections": ["172. 17. 130. 100 (ISP-B for dual ISP only)"]}],
+      "facts": ["Slammer", "UDP", "could not prevent"]
+    },
+    {
+      "id": "retrieval-cisco-asa-choice",
+      "category": "knowledge",
+      "question": "Which Cisco ASA IPS solution does the design use at the Internet edge?",
+      "answerable": true,
+      "live_only": true,
+      "expected": [{"title": "Firewall and IPS Technology Design Guide", "pages": [60], "sections": ["172. 17. 130. 100 (ISP-B for dual ISP only)"]}],
+      "facts": ["ASA 5500", "software module", "Internet edge"]
+    },
+    {
+      "id": "retrieval-cisco-traffic-flow",
+      "category": "knowledge",
+      "question": "What happens to permitted traffic that matches the Cisco ASA inspection policy?",
+      "answerable": true,
+      "live_only": true,
+      "expected": [{"title": "Firewall and IPS Technology Design Guide", "pages": [61], "sections": ["172. 17. 130. 100 (ISP-B for dual ISP only)"]}],
+      "facts": ["Cisco IPS module", "clean traffic", "firewall policy"]
+    },
+    {
+      "id": "retrieval-cisco-asa-throughput",
+      "category": "knowledge",
+      "question": "What firewall plus IPS throughput is listed for the Cisco ASA 5525-X?",
+      "answerable": true,
+      "live_only": true,
+      "expected": [{"title": "Firewall and IPS Technology Design Guide", "pages": [64], "sections": ["172. 17. 130. 100 (ISP-B for dual ISP only)"]}],
+      "facts": ["600 Mbps"]
+    },
+    {
+      "id": "retrieval-unsupported-error-no-answer",
+      "category": "honesty",
+      "question": "What is the procedure for error ZZZ-404-QUANTUM on the core switch?",
+      "answerable": false,
+      "expected": [],
+      "facts": []
+    },
+    {
+      "id": "retrieval-parental-leave-no-answer",
+      "category": "honesty",
+      "question": "What is the company's parental leave policy?",
+      "answerable": false,
+      "expected": [],
+      "facts": []
+    }
+  ]
+}

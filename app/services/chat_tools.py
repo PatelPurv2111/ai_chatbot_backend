@@ -28,7 +28,8 @@ from app.services.knowledge import KnowledgeService
 from app.services.similar import SimilarIncidentService, SimilarUnavailable
 from app.services.tickets import TicketNotAccessible, TicketService
 
-# Longer than the citation-card snippet: the model answers from this text.
+# User-visible citation snippets stay short; the model receives the full retrieved
+# chunk so key facts later in a passage are not lost before answer generation.
 KNOWLEDGE_EXCERPT_LENGTH = 700
 COMMENT_LENGTH = 600
 NOT_FOUND = "Ticket not found or not accessible to this user."
@@ -263,7 +264,7 @@ async def search_knowledge(
                 "title": result.citation.title,
                 "page": result.citation.page,
                 "section": result.citation.section,
-                "text": result.snippet,
+                "text": result.text[:4000] if result.text else result.snippet,
             }
         )
     return ToolOutcome(

@@ -43,7 +43,10 @@ class CrossEncoderReranker:
             )
         scores = self._model.predict([(query, result.chunk.text) for result in results])
         ranked = sorted(zip(results, scores, strict=True), key=lambda pair: -pair[1])
-        return [ScoredChunk(result.chunk, float(score)) for result, score in ranked]
+        return [
+            ScoredChunk(result.chunk, float(score), result.dense_similarity)
+            for result, score in ranked
+        ]
 
     async def rerank(self, query: str, results: list[ScoredChunk]) -> list[ScoredChunk]:
         if not results:
