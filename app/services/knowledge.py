@@ -18,6 +18,8 @@ from app.rag.reranking.reranker import (
     get_cross_encoder_reranker,
 )
 from app.rag.retrieval.access import can_read, qdrant_filter
+from app.rag.retrieval.cache import RetrievalCache
+from app.rag.retrieval.expansion import DomainDictionary
 from app.rag.retrieval.store import (
     KnowledgeStore,
     ScoredChunk,
@@ -59,6 +61,9 @@ class KnowledgeService:
         min_similarity: float | None = None,
         candidate_count: int | None = None,
         max_chunks_per_page: int = 2,
+        dictionary: DomainDictionary | None = None,
+        enable_query_expansion: bool = False,
+        cache: RetrievalCache | None = None,
     ) -> None:
         self._store = store
         self._min_similarity = min_similarity
@@ -67,6 +72,9 @@ class KnowledgeService:
         self._repository = repository
         self._candidate_count = candidate_count
         self._max_chunks_per_page = max_chunks_per_page
+        self._dictionary = dictionary or DomainDictionary()
+        self._enable_query_expansion = enable_query_expansion
+        self._cache = cache or RetrievalCache()
 
     async def search(
         self,
@@ -77,6 +85,11 @@ class KnowledgeService:
         dense: list[float] | None = None,
     ) -> KnowledgeSearchResponse:
         """``dense``: the query's embedding, when the caller already has it."""
+        # 1. Check Redis retrieval cache (1-2ms response on hit)
+        cached = await self._cache.get(user, query, limit)
+        if cached is not None:
+            return cached
+
         try:
             if dense is None:
                 [dense] = await self._embedder.embed([query])
@@ -88,6 +101,26 @@ class KnowledgeService:
                 self._min_similarity,
                 self._candidate_count,
             )
+
+            # Alternate query expansion: retrieve additional candidates if enabled
+            if self._enable_query_expansion and len(candidates) < limit * 2:
+                alternates = self._dictionary.generate_alternate_queries(query)
+                if alternates:
+                    alt_vectors = await self._embedder.embed(alternates)
+                    for alt_q, alt_vec in zip(alternates, alt_vectors, strict=True):
+                        alt_candidates = await self._store.hybrid_search(
+                            alt_vec,
+                            alt_q,
+                            qdrant_filter(user),
+                            limit,
+                            self._min_similarity,
+                            self._candidate_count,
+                        )
+                        existing_ids = {c.chunk.point_id() for c in candidates}
+                        for cand in alt_candidates:
+                            if cand.chunk.point_id() not in existing_ids:
+                                candidates.append(cand)
+                                existing_ids.add(cand.chunk.point_id())
         except Exception as exc:
             raise KnowledgeUnavailable(f"{type(exc).__name__}: {exc}") from exc
         # Defence in depth: never return a chunk the policy would deny, even if the
@@ -131,6 +164,9 @@ class KnowledgeService:
                 for result in ranked
             ],
         )
+        # Store in Redis retrieval cache for instant hits
+        await self._cache.set(user, query, limit, response)
+        return response
 
     def _diversify(
         self, ranked: list[ScoredChunk], limit: int
@@ -240,11 +276,18 @@ def get_document_repository(
     return SqlDocumentRepository(settings.database_url)
 
 
+def get_retrieval_cache(
+    settings: Settings = Depends(get_settings),
+) -> RetrievalCache:
+    return RetrievalCache(redis_url=settings.redis_url)
+
+
 def get_knowledge_service(
     store: KnowledgeStore = Depends(get_knowledge_store),
     embedder: Embedder = Depends(get_embedder),
     reranker: Reranker = Depends(get_reranker),
     repository: DocumentRepository = Depends(get_document_repository),
+    cache: RetrievalCache = Depends(get_retrieval_cache),
     settings: Settings = Depends(get_settings),
 ) -> KnowledgeService:
     return KnowledgeService(
@@ -254,4 +297,6 @@ def get_knowledge_service(
         repository,
         settings.knowledge_min_similarity,
         settings.knowledge_candidate_count,
+        enable_query_expansion=settings.knowledge_query_expansion,
+        cache=cache,
     )

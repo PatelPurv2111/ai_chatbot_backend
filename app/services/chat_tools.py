@@ -30,6 +30,7 @@ from app.services.tickets import TicketNotAccessible, TicketService
 
 # User-visible citation snippets stay short; the model receives the full retrieved
 # chunk so key facts later in a passage are not lost before answer generation.
+CITATION_SNIPPET_LENGTH = 140
 KNOWLEDGE_EXCERPT_LENGTH = 700
 COMMENT_LENGTH = 600
 NOT_FOUND = "Ticket not found or not accessible to this user."
@@ -249,11 +250,16 @@ async def search_knowledge(
     )
     passages = []
     for result in response.results:
+        citation_snippet = (
+            result.snippet[:CITATION_SNIPPET_LENGTH].rstrip() + "..."
+            if len(result.snippet) > CITATION_SNIPPET_LENGTH
+            else result.snippet
+        )
         source = context.sources.add(
             ChatCitation(
                 source=0,
                 **result.citation.model_dump(),
-                snippet=result.snippet,
+                snippet=citation_snippet,
                 classification=result.classification,
                 cited=False,
             )

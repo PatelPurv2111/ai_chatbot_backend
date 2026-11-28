@@ -22,8 +22,30 @@ STOPWORDS = frozenset(
 
 K1 = 1.2
 
+# Domain synonyms and standard abbreviations mapping
+SYNONYMS: dict[str, tuple[str, ...]] = {
+    "fiber": ("optical", "uplink"),
+    "optical": ("fiber", "uplink"),
+    "cellular": ("lte", "mobile", "backup"),
+    "mobile": ("lte", "cellular", "backup"),
+    "wireless": ("wifi", "wlan"),
+    "wifi": ("wireless", "wlan"),
+    "fw": ("firewall",),
+    "firewall": ("fw",),
+    "auth": ("authentication",),
+    "authentication": ("auth",),
+    "down": ("outage", "failure", "offline"),
+    "latency": ("slow", "delay", "lag"),
+    "slow": ("latency", "delay"),
+}
 
-def tokenize(text: str) -> list[str]:
+
+def expand_term_synonyms(term: str) -> list[str]:
+    """Return mapped domain abbreviations and synonyms for a given term."""
+    return list(SYNONYMS.get(term.lower(), ()))
+
+
+def tokenize(text: str, expand: bool = False) -> list[str]:
     tokens = [token for token in TOKEN.findall(text.lower()) if token not in STOPWORDS]
     # Also index the parts of compound tokens: "err-503" matches "503" too.
     parts = [
@@ -33,15 +55,24 @@ def tokenize(text: str) -> list[str]:
         for part in re.split(r"[._-]", token)
         if part and part not in STOPWORDS
     ]
-    return tokens + parts
+    all_tokens = tokens + parts
+    if expand:
+        expansions = [
+            syn
+            for t in all_tokens
+            for syn in expand_term_synonyms(t)
+            if syn not in STOPWORDS
+        ]
+        return all_tokens + expansions
+    return all_tokens
 
 
 def _index(token: str) -> int:
     return zlib.crc32(token.encode()) & 0x7FFFFFFF
 
 
-def sparse_vector(text: str) -> models.SparseVector:
-    counts = Counter(_index(token) for token in tokenize(text))
+def sparse_vector(text: str, is_query: bool = False) -> models.SparseVector:
+    counts = Counter(_index(token) for token in tokenize(text, expand=is_query))
     indices = sorted(counts)
     values = [counts[i] * (K1 + 1) / (counts[i] + K1) for i in indices]
     return models.SparseVector(indices=indices, values=values)

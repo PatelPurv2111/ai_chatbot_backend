@@ -21,6 +21,7 @@ from app.domain.chat.model import (
 from app.domain.tickets.provider import TicketProviderError
 from app.integrations.development.tickets import DevelopmentTicketProvider
 from app.integrations.llm.ollama import OllamaChatModel
+from app.integrations.llm.openai_compatible import OpenAICompatibleChatModel
 from app.main import app
 from app.rag.reranking.reranker import NoopReranker
 from app.repositories.changes import MemoryChangeRepository
@@ -798,8 +799,29 @@ def test_ollama_adapter_parses_tool_calls_and_sends_context_size() -> None:
     assert seen["options"]["num_ctx"] == 8192
     assert seen["options"]["num_predict"] == 1024
     assert seen["options"]["repeat_penalty"] == 1.1
+    assert seen["keep_alive"] == -1
     assert seen["stream"] is False
     assert seen["tools"][0]["function"]["name"] == "ticket_details"
+
+
+def test_ollama_adapter_custom_keep_alive() -> None:
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"role": "assistant", "content": "ok"}})
+
+    adapter = OllamaChatModel(
+        "http://ollama.test",
+        "qwen2.5:3b",
+        timeout_seconds=5,
+        context_tokens=8192,
+        temperature=0.1,
+        keep_alive="10m",
+        transport=httpx.MockTransport(handler),
+    )
+    asyncio.run(adapter.complete([ModelMessage("user", "hi")], []))
+    assert seen["keep_alive"] == "10m"
 
 
 def test_ollama_adapter_retries_server_errors_once() -> None:
@@ -884,6 +906,55 @@ def test_ollama_stream_error_chunk_is_a_model_error() -> None:
 
     with pytest.raises(ChatModelError):
         asyncio.run(collect())
+
+
+def test_openai_compatible_adapter_sends_prompt_caching_header() -> None:
+    seen_headers = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_headers.update(dict(request.headers))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "Hello from hosted LLM",
+                        }
+                    }
+                ]
+            },
+        )
+
+    model = OpenAICompatibleChatModel(
+        "https://api.hosted-llm.test/v1",
+        "hosted-model",
+        api_key="secret-key",
+        timeout_seconds=5,
+        temperature=0.1,
+        prompt_caching=True,
+        transport=httpx.MockTransport(handler),
+    )
+    reply = asyncio.run(model.complete([ModelMessage("user", "hi")], []))
+    assert reply.content == "Hello from hosted LLM"
+    assert seen_headers.get("anthropic-beta") == "prompt-caching-2024-07-31"
+    assert seen_headers.get("authorization") == "Bearer secret-key"
+
+
+def test_prompt_caching_prefix_is_identical_across_users_and_dates() -> None:
+    from app.services.chat import STATIC_SYSTEM_PROMPT, SYSTEM_PROMPT
+
+    p1 = SYSTEM_PROMPT.format(name="Alice", today="01 January 2026")
+    p2 = SYSTEM_PROMPT.format(name="Bob", today="02 February 2026")
+
+    # Invariant prefix must match character-for-character from position 0
+    assert p1.startswith(STATIC_SYSTEM_PROMPT)
+    assert p2.startswith(STATIC_SYSTEM_PROMPT)
+    assert len(STATIC_SYSTEM_PROMPT) > 500  # Hundreds of tokens cached
+    # Dynamic variables only appear after the static prefix
+    assert "Alice" not in STATIC_SYSTEM_PROMPT
+    assert "Bob" not in STATIC_SYSTEM_PROMPT
 
 
 def test_database_outage_is_a_clear_503(api: TestClient) -> None:

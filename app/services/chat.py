@@ -77,10 +77,9 @@ KNOWLEDGE_ABSTENTION = re.compile(
     re.IGNORECASE,
 )
 
-SYSTEM_PROMPT = """\
+STATIC_SYSTEM_PROMPT = """\
 You are the service assistant for a managed IT/OT services team. You help \
-{name} with service desk tickets and approved operational documents. Today is \
-{today}.
+with service desk tickets and approved operational documents.
 
 Rules:
 - Use the tools for any question about tickets, incidents, procedures, runbooks \
@@ -108,6 +107,14 @@ you cannot because you are read-only, and offer to show the ticket instead.
 - For how-to or configuration questions, answer as numbered steps. Start each \
 step with what it does, then put its commands in a fenced code block (```), one \
 command per line, exactly as the document shows them. Cite each step."""
+
+# Dynamic session variables are placed at the tail of the prompt so the invariant
+# static rules prefix (from token 0) is preserved across all users and sessions for
+# prompt KV caching (Ollama / vLLM / OpenAI / Anthropic).
+SYSTEM_PROMPT = (
+    STATIC_SYSTEM_PROMPT
+    + "\n\nContext:\n- User: {name}\n- Date: {today}"
+)
 
 MODEL_UNAVAILABLE = "The assistant model is not responding. Try again shortly."
 
@@ -339,7 +346,7 @@ class ChatOrchestrator:
     ) -> AsyncIterator[ChatEvent]:
         """One chat turn as a stream of events, ending with ``TurnComplete``."""
         allowed = self.allowed_tools(context)
-        specs = [tool.spec() for tool in allowed]
+        specs = sorted([tool.spec() for tool in allowed], key=lambda s: s.name)
         user = context.user
         messages: list[ModelMessage] = [
             ModelMessage(
@@ -633,6 +640,7 @@ def get_chat_model(settings: Settings = Depends(get_settings)) -> ChatModel:
             temperature=settings.llm_temperature,
             max_output_tokens=settings.llm_max_output_tokens,
             repeat_penalty=settings.llm_repeat_penalty,
+            keep_alive=settings.llm_keep_alive,
         )
     if settings.llm_provider == "openai_compatible":
         return OpenAICompatibleChatModel(
@@ -642,6 +650,7 @@ def get_chat_model(settings: Settings = Depends(get_settings)) -> ChatModel:
             timeout_seconds=settings.llm_timeout_seconds,
             temperature=settings.llm_temperature,
             max_output_tokens=settings.llm_max_output_tokens,
+            prompt_caching=settings.llm_prompt_caching,
         )
     raise HTTPException(
         status.HTTP_503_SERVICE_UNAVAILABLE, "Chat model is not configured"

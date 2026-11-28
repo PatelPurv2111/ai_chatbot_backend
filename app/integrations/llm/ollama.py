@@ -81,11 +81,13 @@ class OllamaChatModel:
         temperature: float,
         max_output_tokens: int = 1024,
         repeat_penalty: float = 1.1,
+        keep_alive: str = "-1",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.name = model
         self._url = base_url.rstrip("/") + "/api/chat"
         self._timeout = timeout_seconds
+        self._keep_alive = keep_alive
         self._options = {
             "num_ctx": context_tokens,
             "temperature": temperature,
@@ -98,11 +100,20 @@ class OllamaChatModel:
     def _payload(
         self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec], stream: bool
     ) -> dict[str, Any]:
+        # Ollama accepts integer -1 (for indefinite keep alive) or duration string e.g. "5m", "24h".
+        # String "-1" without units is rejected by Go duration parser in Ollama.
+        keep_alive: int | str
+        if isinstance(self._keep_alive, str) and self._keep_alive.strip() == "-1":
+            keep_alive = -1
+        else:
+            keep_alive = self._keep_alive
+
         payload: dict[str, Any] = {
             "model": self.name,
             "messages": [_message(message) for message in messages],
             "stream": stream,
             "options": self._options,
+            "keep_alive": keep_alive,
         }
         if tools:
             payload["tools"] = [tool_schema(tool) for tool in tools]

@@ -19,7 +19,9 @@ from pathlib import Path
 from app.rag.chunking.chunker import chunk_pages
 from app.rag.embeddings.dense import Embedder
 from app.rag.ingestion.manifest import ManifestEntry, read_manifest
-from app.rag.parsers.pdf import DocumentParseError, parse_pdf
+from app.rag.parsers.pdf import DocumentParseError
+from app.rag.parsers.router import parse_document
+from app.rag.retrieval.cache import RetrievalCache
 from app.rag.retrieval.store import KnowledgeStore, StoredChunk
 from app.repositories.knowledge import DocumentRepository, NewDocument
 from app.services.audit import AuditRecord, AuditRecorder
@@ -55,6 +57,15 @@ def _fingerprint(entry: ManifestEntry, sha256: str) -> str:
     return hashlib.sha256("\x1f".join(fields).encode()).hexdigest()
 
 
+def _chunk_content_hash(section: str | None, text: str) -> str:
+    """Hash the normalized section and text to detect identical chunks across documents."""
+    h = hashlib.sha256()
+    h.update((section or "").strip().lower().encode())
+    h.update(b"\x00")
+    h.update(" ".join(text.split()).lower().encode())
+    return h.hexdigest()
+
+
 class KnowledgeImporter:
     def __init__(
         self,
@@ -65,6 +76,7 @@ class KnowledgeImporter:
         chunk_size: int,
         chunk_overlap: int,
         log: Callable[[str], None] = lambda message: None,
+        cache: RetrievalCache | None = None,
     ) -> None:
         self._repository = repository
         self._store = store
@@ -73,6 +85,9 @@ class KnowledgeImporter:
         self._chunk_size = chunk_size
         self._chunk_overlap = chunk_overlap
         self._log = log
+        self._cache = cache
+        # In-memory embedding cache: content hash -> vector embedding
+        self._vector_cache: dict[str, list[float]] = {}
 
     async def _record(self, event_type: str, outcome: str, **fields: object) -> None:
         await self._audit.record(
@@ -153,10 +168,22 @@ class KnowledgeImporter:
             "site_id": entry.site_id,
         }
         try:
-            pages = parse_pdf(path)
+            pages = parse_document(path)
             chunks = chunk_pages(pages, self._chunk_size, self._chunk_overlap)
             if not chunks:
-                raise DocumentParseError("PDF produced no text chunks")
+                raise DocumentParseError("Document produced no text chunks")
+
+            # Pre-index duplicate suppression within the document:
+            # Skip identical boilerplate chunks (e.g. repeated notices/headers)
+            seen_hashes: set[str] = set()
+            unique_chunks = []
+            for chunk in chunks:
+                c_hash = _chunk_content_hash(chunk.section, chunk.text)
+                if c_hash in seen_hashes:
+                    continue
+                seen_hashes.add(c_hash)
+                unique_chunks.append(chunk)
+
             stored = [
                 StoredChunk(
                     document_id=str(record.id),
@@ -171,10 +198,46 @@ class KnowledgeImporter:
                     site_id=entry.site_id,
                     classification=entry.classification,
                 )
-                for chunk in chunks
+                for chunk in unique_chunks
             ]
-            vectors = await self._embedder.embed([chunk.text for chunk in stored])
+
+            # Section & chunk-level embedding cache: only compute embeddings for new/modified content
+            needed_indices = []
+            needed_texts = []
+            cached_vectors: list[list[float] | None] = [None] * len(stored)
+
+            for idx, chunk in enumerate(stored):
+                c_hash = _chunk_content_hash(chunk.section, chunk.text)
+                if c_hash in self._vector_cache:
+                    cached_vectors[idx] = self._vector_cache[c_hash]
+                else:
+                    needed_indices.append(idx)
+                    needed_texts.append(chunk.text)
+
+            if needed_texts:
+                computed_vectors = await self._embedder.embed(needed_texts)
+                for idx, vec in zip(needed_indices, computed_vectors, strict=True):
+                    cached_vectors[idx] = vec
+                    c_hash = _chunk_content_hash(stored[idx].section, stored[idx].text)
+                    self._vector_cache[c_hash] = vec
+
+            vectors = [vec for vec in cached_vectors if vec is not None]
             await self._store.upsert(stored, vectors)
+
+            # Generate and index document summary for hierarchical search
+            overview_text = " ".join(pages[0].text.split()[:100]) if pages else ""
+            summary_text = f"Document: {entry.title}. Overview: {overview_text}"
+            [summary_vector] = await self._embedder.embed([summary_text])
+            await self._store.upsert_summary(
+                document_id=str(record.id),
+                document_key=entry.file,
+                title=entry.title,
+                summary_text=summary_text,
+                customer_id=entry.customer_id,
+                site_id=entry.site_id,
+                classification=entry.classification,
+                dense_vector=summary_vector,
+            )
         except Exception as exc:
             # Never leave half a version searchable; the previous version stays live.
             await self._store.delete_document(str(record.id))
@@ -199,6 +262,8 @@ class KnowledgeImporter:
         await self._repository.activate(record.id, len(pages), len(stored))
         if previous is not None:
             await self._store.delete_document(str(previous.id))
+        if self._cache is not None:
+            await self._cache.clear_all()
         report.imported.append(entry.file)
         self._log(
             f"imported  {entry.file} v{record.version} "

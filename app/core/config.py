@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = 1024
     # Ollama only: above 1.0 discourages the model from looping on the same lines.
     llm_repeat_penalty: float = 1.1
+    # Ollama keep_alive: -1 keeps the model loaded in RAM permanently, avoiding cold-start latency.
+    llm_keep_alive: str = "-1"
+    # Enables prefix prompt caching headers and deterministic prefix structure.
+    llm_prompt_caching: bool = True
     # Model rounds that may request tools before a final answer is forced.
     chat_max_tool_rounds: int = 4
     chat_tool_timeout_seconds: float = 20.0
@@ -72,10 +76,12 @@ class Settings(BaseSettings):
     # Folder the import reads from; previews serve the indexed PDFs from here.
     knowledge_base_dir: Path = Path("knowledge_base")
     knowledge_collection: str = "knowledge_chunks"
+    knowledge_summaries_collection: str = "knowledge_summaries"
+    knowledge_hierarchical_search: bool = True
     knowledge_chunk_size: int = 900
     knowledge_chunk_overlap: int = 150
     # Maximum chunks retrieved before reranking, independent of final UI limit.
-    knowledge_candidate_count: int = Field(default=40, ge=1, le=200)
+    knowledge_candidate_count: int = Field(default=50, ge=1, le=200)
     # Minimum BGE-M3 cosine similarity for the meaning-based half of hybrid search.
     # Provisional live-sweep cutoff: all 7 supported and neither of 2 unsupported
     # queries returned an empty result at 0.54; validate against more documents.
@@ -83,6 +89,8 @@ class Settings(BaseSettings):
     # Load the embedding model in the background at startup so the first search
     # does not wait ~20 s.
     embedding_warmup: bool = True
+    # Phase 3 Action Item: Optional query expansion / alternate search query generation
+    knowledge_query_expansion: bool = True
 
     ticket_provider: str = "development"
 

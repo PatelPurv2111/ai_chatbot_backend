@@ -108,28 +108,39 @@ async def change_password(
     )
 
 
+_CACHED_ROLE_CATALOG: RoleCatalog | None = None
+
+
+def _get_role_catalog() -> RoleCatalog:
+    global _CACHED_ROLE_CATALOG
+    if _CACHED_ROLE_CATALOG is None:
+        _CACHED_ROLE_CATALOG = RoleCatalog(
+            categories=list(TICKET_CATEGORIES),
+            levels=[
+                AccessLevelOut(key=level.label, label=level.name.title(), description=text)
+                for level, text in LEVEL_DESCRIPTIONS.items()
+            ],
+            roles=[
+                RoleOut(
+                    key=role.key,
+                    label=role.label,
+                    description=role.description,
+                    tickets={
+                        category: role.access(category).label
+                        for category in TICKET_CATEGORIES
+                    },
+                    other_tickets=role.access(OTHER).label,
+                    permissions=sorted(role.permissions),
+                    can_create=assignable_roles({role.key}),
+                )
+                for role in ROLES.values()
+            ],
+        )
+    return _CACHED_ROLE_CATALOG
+
+
 @router.get("/roles", response_model=RoleCatalog, dependencies=[ReadLimited])
-def roles(user: User) -> RoleCatalog:
+def roles(user: User, response: Response) -> RoleCatalog:
     """Every role and what it may do: the same table the backend enforces."""
-    return RoleCatalog(
-        categories=list(TICKET_CATEGORIES),
-        levels=[
-            AccessLevelOut(key=level.label, label=level.name.title(), description=text)
-            for level, text in LEVEL_DESCRIPTIONS.items()
-        ],
-        roles=[
-            RoleOut(
-                key=role.key,
-                label=role.label,
-                description=role.description,
-                tickets={
-                    category: role.access(category).label
-                    for category in TICKET_CATEGORIES
-                },
-                other_tickets=role.access(OTHER).label,
-                permissions=sorted(role.permissions),
-                can_create=assignable_roles({role.key}),
-            )
-            for role in ROLES.values()
-        ],
-    )
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return _get_role_catalog()

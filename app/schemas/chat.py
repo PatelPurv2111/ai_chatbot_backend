@@ -28,8 +28,7 @@ class ChatCitation(BaseModel):
     version: int
     page: int
     section: str | None
-    # Used internally to generate answers; excluded from API serialization.
-    snippet: str = Field(default="", exclude=True)
+    snippet: str = ""
     classification: str
     # False when the answer did not reference it but it was retrieved.
     cited: bool

@@ -102,23 +102,93 @@ class KnowledgeStore:
                 self._collection, points[start : start + 128], wait=True
             )
 
-    async def delete_document(self, document_id: str) -> None:
-        if not await self._client.collection_exists(self._collection):
-            return
-        await self._client.delete(
-            self._collection,
-            points_selector=models.FilterSelector(
-                filter=models.Filter(
-                    must=[
-                        models.FieldCondition(
-                            key="document_id",
-                            match=models.MatchValue(value=document_id),
-                        )
-                    ]
-                )
-            ),
-            wait=True,
+    async def upsert_summary(
+        self,
+        document_id: str,
+        document_key: str,
+        title: str,
+        summary_text: str,
+        customer_id: str,
+        site_id: str,
+        classification: str,
+        dense_vector: list[float],
+        summaries_collection: str = "knowledge_summaries",
+    ) -> None:
+        if not await self._client.collection_exists(summaries_collection):
+            await self._client.create_collection(
+                summaries_collection,
+                vectors_config={
+                    DENSE: models.VectorParams(
+                        size=len(dense_vector), distance=models.Distance.COSINE
+                    )
+                },
+            )
+        point = models.PointStruct(
+            id=str(uuid.uuid5(uuid.UUID(document_id), "summary")),
+            vector={DENSE: dense_vector},
+            payload={
+                "document_id": document_id,
+                "document_key": document_key,
+                "title": title,
+                "summary": summary_text,
+                "customer_id": customer_id,
+                "site_id": site_id,
+                "classification": classification,
+            },
         )
+        await self._client.upsert(summaries_collection, [point], wait=True)
+
+    async def search_summaries(
+        self,
+        dense_query: list[float],
+        access_filter: models.Filter,
+        limit: int = 5,
+        summaries_collection: str = "knowledge_summaries",
+    ) -> list[str]:
+        """Return document_ids of matching summaries."""
+        if not await self._client.collection_exists(summaries_collection):
+            return []
+        response = await self._client.query_points(
+            summaries_collection,
+            query=dense_query,
+            using=DENSE,
+            query_filter=access_filter,
+            limit=limit,
+            with_payload=True,
+        )
+        return [str(p.payload.get("document_id")) for p in response.points if p.payload and p.payload.get("document_id")]
+
+    async def delete_document(self, document_id: str) -> None:
+        if await self._client.collection_exists(self._collection):
+            await self._client.delete(
+                self._collection,
+                points_selector=models.FilterSelector(
+                    filter=models.Filter(
+                        must=[
+                            models.FieldCondition(
+                                key="document_id",
+                                match=models.MatchValue(value=document_id),
+                            )
+                        ]
+                    )
+                ),
+                wait=True,
+            )
+        if await self._client.collection_exists("knowledge_summaries"):
+            await self._client.delete(
+                "knowledge_summaries",
+                points_selector=models.FilterSelector(
+                    filter=models.Filter(
+                        must=[
+                            models.FieldCondition(
+                                key="document_id",
+                                match=models.MatchValue(value=document_id),
+                            )
+                        ]
+                    )
+                ),
+                wait=True,
+            )
 
     async def hybrid_search(
         self,
@@ -141,7 +211,7 @@ class KnowledgeStore:
                 score_threshold=min_similarity,
             )
         ]
-        keywords = sparse_vector(text_query)
+        keywords = sparse_vector(text_query, is_query=True)
         if keywords.indices:  # a query of only stopwords has no keyword half
             prefetch.append(
                 models.Prefetch(

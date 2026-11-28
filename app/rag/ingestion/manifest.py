@@ -30,6 +30,9 @@ REQUIRED_COLUMNS = (
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,255}$")
 
 
+ALLOWED_EXTENSIONS = (".pdf", ".docx", ".xlsx")
+
+
 class ManifestError(Exception):
     pass
 
@@ -67,12 +70,14 @@ def read_manifest(folder: Path) -> list[ManifestEntry]:
         relative = PurePosixPath(file)
         problems = []
         if (
-            not file.lower().endswith(".pdf")
+            not any(file.lower().endswith(ext) for ext in ALLOWED_EXTENSIONS)
             or relative.is_absolute()
             or ".." in relative.parts
             or ":" in file
         ):
-            problems.append("file must be a PDF path inside the knowledge folder")
+            problems.append(
+                f"file must be a supported document path ({', '.join(ALLOWED_EXTENSIONS)}) inside the knowledge folder"
+            )
         elif not (folder / relative).is_file():
             problems.append(f"{file} does not exist")
         if file in seen:

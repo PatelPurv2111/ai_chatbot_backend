@@ -215,8 +215,10 @@ async def list_tools(
     knowledge: Knowledge,
     similar: Similar,
     changes: Changes,
+    response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ChatToolList:
+    response.headers["Cache-Control"] = "private, max-age=600"
     context = ToolContext(user, tickets, knowledge, SourceBook(), similar, changes)
     return ChatToolList(
         model=orchestrator.model_name,

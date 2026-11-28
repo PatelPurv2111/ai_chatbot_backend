@@ -14,8 +14,7 @@ class Citation(BaseModel):
 
 class KnowledgeSearchResult(BaseModel):
     citation: Citation
-    # Keep source text available internally, but never include it in API output.
-    snippet: str = Field(exclude=True)
+    snippet: str = ""
     score: float
     classification: str
     text: str = Field(default="", exclude=True)

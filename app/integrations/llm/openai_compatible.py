@@ -47,14 +47,18 @@ class OpenAICompatibleChatModel:
         timeout_seconds: float,
         temperature: float,
         max_output_tokens: int = 1024,
+        prompt_caching: bool = True,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.name = model
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        if prompt_caching:
+            self._headers["anthropic-beta"] = "prompt-caching-2024-07-31"
         self._timeout = timeout_seconds
         self._temperature = temperature
         self._max_output_tokens = max_output_tokens
+        self._prompt_caching = prompt_caching
         self._transport = transport
 
     async def complete(
