@@ -1,2 +1,5 @@
 file,title,customer_id,site_id,classification,owner
 firewall/sc-01_fw-ips-cvd_designguide_en.pdf,Firewall and IPS Technology Design Guide,*,*,public,NOC
+firewall/FortiOS-8.0.0-Ports.pdf,FortiOS 8.0.0 Ports (v2),*,*,public,NOC
+
+firewall/FortiOS-8.0.0-Best_Practices.pdf,FortiOS 8.0.0 Best Practices,*,*,public,NOC

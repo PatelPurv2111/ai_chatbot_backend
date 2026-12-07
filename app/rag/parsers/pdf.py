@@ -52,12 +52,36 @@ def _strip_running_lines(texts: list[str]) -> list[str]:
     ]
 
 
+def _format_table(table: list[list[str | None]]) -> str:
+    rows: list[str] = []
+    for row in table:
+        cells = [" ".join((cell or "").split()) for cell in row]
+        if any(cells):
+            rows.append("| " + " | ".join(cells) + " |")
+    return "\n".join(rows)
+
+
+def _extract_page_text(page: object) -> str:
+    """Extract text from a pdfplumber page, formatting tables as pipe-delimited rows."""
+    tables = page.extract_tables() or []  # type: ignore[attr-defined]
+    if not tables:
+        return page.extract_text() or ""  # type: ignore[attr-defined]
+    table_blocks = [block for t in tables if (block := _format_table(t))]
+    plain = page.extract_text() or ""  # type: ignore[attr-defined]
+    if table_blocks:
+        return (plain + "\n\n" + "\n\n".join(table_blocks)).strip()
+    return plain
+
+
 def parse_pdf(path: Path) -> list[ParsedPage]:
     try:
         reader = PdfReader(path)
         if reader.is_encrypted:
             raise DocumentParseError("PDF is encrypted")
-        raw = [page.extract_text() or "" for page in reader.pages]
+        import pdfplumber
+
+        with pdfplumber.open(path) as pdf:
+            raw = [_extract_page_text(page) for page in pdf.pages]
     except (PdfReadError, OSError, ValueError) as exc:
         raise DocumentParseError(
             f"PDF could not be read: {type(exc).__name__}"

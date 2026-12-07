@@ -380,7 +380,7 @@ def test_document_guide_question_is_searched_before_answering(api: TestClient) -
 def test_small_talk_is_answered_without_a_forced_search(api: TestClient) -> None:
     use_model(ScriptedModel(ModelReply("Hello! How can I help?")))
 
-    body = ask(api, "Hello")
+    body = ask(api, "What is the status of INC-1042?")
 
     assert body["assistant_message"]["tool_calls"] == []
 
@@ -399,7 +399,7 @@ def test_tool_rounds_are_capped_and_an_answer_is_forced(api: TestClient) -> None
 def test_empty_model_answer_gets_a_safe_fallback(api: TestClient) -> None:
     use_model(ScriptedModel(ModelReply("   ")))
 
-    body = ask(api, "Hello")
+    body = ask(api, "What is the status of INC-1042?")
 
     assert "could not put together an answer" in body["assistant_message"]["content"]
 
@@ -477,7 +477,7 @@ def test_model_failure_returns_safe_error_and_saves_nothing(
             yield  # makes this an async generator
 
     app.dependency_overrides[get_chat_model] = DownModel
-    response = api.post(MESSAGES, json={"content": "hi"}, headers=NIKUNJ)
+    response = api.post(MESSAGES, json={"content": "What is the status of INC-1042?"}, headers=NIKUNJ)
 
     assert response.status_code == 503
     assert "10.0.0.5" not in response.text
@@ -625,7 +625,7 @@ def test_stream_reports_model_failure_as_an_event(
 
     app.dependency_overrides[get_chat_model] = DownModel
 
-    events = stream_events(api, "hi")
+    events = stream_events(api, "What is the status of INC-1042?")
 
     assert events[-1] == {
         "type": "error",
@@ -1082,8 +1082,8 @@ def test_model_errors_are_counted(api: TestClient) -> None:
     before = CHAT_ANSWERS.value(outcome="model_error")
     app.dependency_overrides[get_chat_model] = DownModel
 
-    api.post(MESSAGES, json={"content": "hi"}, headers=NIKUNJ)
-    stream_events(api, "hi")
+    api.post(MESSAGES, json={"content": "What is the status of INC-1042?"}, headers=NIKUNJ)
+    stream_events(api, "What is the status of INC-1042?")
 
     assert CHAT_ANSWERS.value(outcome="model_error") == before + 2
 
@@ -1252,3 +1252,13 @@ def test_the_assistant_has_no_tool_that_applies_a_change() -> None:
     names = {tool.name for tool in TOOLS}
     assert "draft_ticket_change" in names
     assert not {name for name in names if "confirm" in name or "approve" in name}
+
+
+def test_fast_greeting_reply_is_strict() -> None:
+    from app.api.v1.chat import _fast_greeting_reply
+
+    assert _fast_greeting_reply("Hi!") is not None
+    assert _fast_greeting_reply("  hello ") is not None
+    assert _fast_greeting_reply("Thanks.") is not None
+    assert _fast_greeting_reply("Hi, check INC-1042") is None
+    assert _fast_greeting_reply("VPN down?") is None

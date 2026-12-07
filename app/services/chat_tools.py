@@ -139,7 +139,7 @@ class SearchTicketsArgs(Strict):
         max_length=64,
         description="Exact priority filter: Critical, High, Medium or Low.",
     )
-    limit: int = Field(default=5, ge=1, le=10)
+    limit: int = Field(default=8, ge=1, le=10)
 
 
 class TicketArgs(Strict):

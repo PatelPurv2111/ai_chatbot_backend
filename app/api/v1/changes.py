@@ -27,6 +27,7 @@ from app.schemas.changes import (
 )
 from app.services.audit import Auditor, get_auditor
 from app.services.changes import ChangeConflict, ChangeService, get_change_service
+from app.services.notifications import notification_hub
 
 router = APIRouter(prefix="/changes", tags=["changes"])
 
@@ -138,6 +139,7 @@ async def confirm_change(
     except ChangeConflict:
         raise _conflict() from None
     await _audit(audit, "ticket.change.confirmed", user, record)
+    await notification_hub.notify_pending_approval(record)
     return service.to_schema(user, record)
 
 
@@ -161,6 +163,7 @@ async def approve_change(
     await _audit(
         audit, "ticket.change.approved", user, record, author=record.created_by
     )
+    await notification_hub.notify_approved(record, user.username or user.subject)
     return service.to_schema(user, record)
 
 

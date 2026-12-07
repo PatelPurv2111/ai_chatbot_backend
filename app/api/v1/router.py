@@ -7,6 +7,7 @@ from app.api.v1 import (
     development,
     knowledge,
     me,
+    notifications,
     suggestions,
     tickets,
     users,
@@ -27,5 +28,6 @@ router.include_router(me.router, dependencies=reads)
 router.include_router(users.router, dependencies=reads)
 # Signing in is unauthenticated, so each auth route carries its own limit.
 router.include_router(auth.router)
+router.include_router(notifications.router)
 # Unauthenticated: limited per client address instead.
 router.include_router(development.router, dependencies=[LoginLimited])

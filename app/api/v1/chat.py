@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -344,6 +345,63 @@ async def _finish(
     )
 
 
+_GREETING_REPLIES: dict[str, str] = {
+    "good morning": (
+        "Good morning! Hope your shift is going smoothly. I can help you look up "
+        "tickets, search knowledge procedures, or draft ticket changes—what can I help you with?"
+    ),
+    "good afternoon": (
+        "Good afternoon! Ready to assist with tickets, knowledge procedures, or "
+        "change drafts. What are you working on?"
+    ),
+    "good evening": (
+        "Good evening! Let me know if you need help checking tickets, searching "
+        "procedures, or drafting a change."
+    ),
+    "hello": (
+        "Hello! I'm your Service Assistant. Need help checking a ticket, finding "
+        "a procedure, or drafting a change?"
+    ),
+    "hi": (
+        "Hi there! I'm your Service Assistant. What ticket, alarm, or procedure "
+        "can I help you with today?"
+    ),
+    "hii": (
+        "Hi there! I'm your Service Assistant. What ticket, alarm, or procedure "
+        "can I help you with today?"
+    ),
+    "helo": (
+        "Hello! I'm your Service Assistant. Need help checking a ticket, finding "
+        "a procedure, or drafting a change?"
+    ),
+    "hey": (
+        "Hey! I'm your Service Assistant. What ticket, alarm, or procedure "
+        "can I help you with today?"
+    ),
+    "howdy": (
+        "Hey! I'm your Service Assistant. What ticket, alarm, or procedure "
+        "can I help you with today?"
+    ),
+    "greetings": (
+        "Hello! I'm your Service Assistant. Need help checking a ticket, finding "
+        "a procedure, or drafting a change?"
+    ),
+}
+_PLEASANTRY_WORDS = frozenset(
+    {"thanks", "thank you", "thx", "ty", "ok", "okay", "got it", "cool", "great"}
+)
+
+
+def _fast_greeting_reply(text: str) -> str | None:
+    """Return an instant reply for pure greetings/pleasantries, or None for LLM."""
+    normalized = " ".join(text.strip().lower().rstrip("!?.,").split())
+    if normalized in _GREETING_REPLIES:
+        return _GREETING_REPLIES[normalized]
+    if normalized in _PLEASANTRY_WORDS:
+        return "You're welcome! Let me know if you need help with any tickets, procedures, or changes."
+    return None
+
+
 @router.post(
     "/messages", response_model=SendMessageResponse, dependencies=[ChatLimited]
 )
@@ -360,8 +418,19 @@ async def send_message(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> SendMessageResponse:
     session_id, title, history = await _prepare(body, user, repository, audit, settings)
-    context = ToolContext(user, tickets, knowledge, SourceBook(), similar, changes)
-    turn = await orchestrator.answer(context, audit, session_id, history, body.content)
+    fast_reply = _fast_greeting_reply(body.content)
+    if fast_reply is not None:
+        turn = AssistantTurn(
+            content=fast_reply,
+            tool_calls=[],
+            citations=[],
+            model="fast-path",
+            rounds=0,
+            duration_ms=1,
+        )
+    else:
+        context = ToolContext(user, tickets, knowledge, SourceBook(), similar, changes)
+        turn = await orchestrator.answer(context, audit, session_id, history, body.content)
     response = await _finish(
         turn, body, user, repository, audit, session_id, title, settings
     )
@@ -404,6 +473,30 @@ async def stream_message(
 
     async def events() -> AsyncIterator[bytes]:
         yield _line({"type": "session", "session_id": str(session_id)})
+        fast_reply = _fast_greeting_reply(body.content)
+        if fast_reply is not None:
+            # Brief thinking pause so the radar/working indicator animates naturally (~1.1s),
+            # then stream word-by-word over ~1s for a natural AI typing feel.
+            await asyncio.sleep(1.1)
+            words = fast_reply.split(" ")
+            for i, word in enumerate(words):
+                chunk = word if i == 0 else f" {word}"
+                yield _line({"type": "delta", "text": chunk})
+                await asyncio.sleep(0.035)
+            turn = AssistantTurn(
+                content=fast_reply,
+                tool_calls=[],
+                citations=[],
+                model="fast-path",
+                rounds=0,
+                duration_ms=1100 + len(words) * 35,
+            )
+            response = await _finish(
+                turn, body, user, repository, audit, session_id, title, settings
+            )
+            _record_metrics(turn)
+            yield _line({"type": "done", "response": response.model_dump(mode="json")})
+            return
         try:
             async for event in orchestrator.run(
                 context, audit, session_id, history, body.content

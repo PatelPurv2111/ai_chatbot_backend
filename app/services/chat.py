@@ -92,7 +92,9 @@ and sites; say "within your access" rather than "does not exist".
 - For a specific factual question, answer that fact directly and include each \
 requested part when the retrieved passage supports it. Do not replace the answer \
 with a description of where the information appears.
-- Use a passage only if it is about what was asked. If no passage mentions the \
+- Use a passage only if it is about what was asked. Never borrow a port, code, or \
+value from an unrelated service or item, and list every matching value from the \
+passage without omitting any. If no passage mentions the \
 error code, system or topic in the question, say that no approved document covers \
 it. Never adapt steps from a different procedure.
 - When you use a knowledge passage, put its "cite_as" marker, such as [1], right \
@@ -138,7 +140,8 @@ PROCEDURE_QUESTION = re.compile(
     r"\b(how (do|to|can|should|would)|configur\w*|enable|disable|set up|setup|"
     r"steps?|commands?|procedures?|runbooks?|guides?|documents?|"
     r"polic(y|ies)|troubleshoot\w*|"
-    r"error|reason code|default)\b",
+    r"error|reason code|default|"
+    r"ports?|protocols?|services?|vpn|firewall|ipsec|ssl|forti\w*|snmp|ssh)\b",
     re.IGNORECASE,
 )
 
