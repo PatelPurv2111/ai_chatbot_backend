@@ -276,10 +276,18 @@ def get_document_repository(
     return SqlDocumentRepository(settings.database_url)
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=4)
+def _build_retrieval_cache(redis_url: str | None) -> RetrievalCache:
+    return RetrievalCache(redis_url=redis_url)
+
+
 def get_retrieval_cache(
     settings: Settings = Depends(get_settings),
 ) -> RetrievalCache:
-    return RetrievalCache(redis_url=settings.redis_url)
+    return _build_retrieval_cache(settings.redis_url)
 
 
 def get_knowledge_service(

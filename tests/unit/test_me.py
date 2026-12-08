@@ -97,7 +97,7 @@ def test_the_role_catalog_is_the_enforced_table(client: TestClient) -> None:
         "Security": "read",
         "Access": "manage",
     }
-    assert len(body["roles"]) == 10
+    assert len(body["roles"]) == 13
     assert noc["can_create"] == [
         "support",
         "junior_network_engineer",

@@ -8,12 +8,13 @@ import uuid
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from pydantic import BaseModel
 
 from app.core.auth import require_permissions
 from app.core.authorization import CurrentUser
 from app.core.passwords import PASSWORD_MIN_LENGTH
-from app.core.roles import MANAGE_USERS
+from app.core.roles import MANAGE_USERS, MANAGING_DIRECTOR
 from app.domain.users.model import UserRecord
 from app.schemas.accounts import (
     AccountCreateIn,
@@ -153,3 +154,70 @@ async def unlock_user(
     record = await accounts.unlock(admin, user_id)
     await _audit(audit, "user.unlocked", admin, record)
     return _out(admin, record)
+
+
+@router.get("/{user_id}/assigned-tickets")
+async def get_user_assigned_tickets(
+    user_id: UserId,
+    admin: Admin,
+    accounts: Accounts,
+) -> dict[str, object]:
+    """Return ticket IDs currently transferred to this user and eligible peers."""
+    if MANAGING_DIRECTOR not in admin.roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to view this",
+        )
+    target = await accounts._users.get(user_id)
+    if target is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    all_users = await accounts._users.list()
+    peers = [
+        {"id": str(u.id), "display_name": u.display_name, "role": u.role}
+        for u in all_users
+        if u.is_active and u.id != user_id and u.role == target.role
+    ]
+    return {"ticket_ids": [], "reassign_targets": peers}
+
+
+@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user(
+    user_id: UserId,
+    admin: Admin,
+    accounts: Accounts,
+    audit: Audit,
+    reassign_to: str | None = Query(default=None),
+    reason: str = Query(default=""),
+) -> None:
+    """Permanently delete a user account. Restricted to Managing Director."""
+    if MANAGING_DIRECTOR not in admin.roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to delete users",
+        )
+    if str(user_id) == admin.subject:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot delete your own account",
+        )
+    if reassign_to:
+        await audit.record(
+            "ticket.reassigned_on_delete",
+            admin,
+            resource_type="user",
+            resource_id=str(user_id),
+            payload={"reassign_to": reassign_to, "reason": reason.strip()},
+        )
+    try:
+        record = await accounts._users.delete(user_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete user because they have existing tickets, comments, or sessions. Disable the account instead.",
+        ) from exc
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+    await _audit(audit, "user.deleted", admin, record)

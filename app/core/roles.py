@@ -20,6 +20,9 @@ SUPPORT = "support"
 JUNIOR_NETWORK_ENGINEER = "junior_network_engineer"
 SOC_ANALYST = "soc_analyst"
 IT_OT_SPECIALIST = "it_ot_specialist"
+NOC_INTERN = "noc_intern"
+SOC_INTERN = "soc_intern"
+INFRA_INTERN = "infra_intern"
 
 
 class TicketAccess(IntEnum):
@@ -165,7 +168,7 @@ ROLES: dict[str, RoleDefinition] = {
             security=MANAGE,
             access=READ,
             permissions=(MANAGE_USERS, READ_RESTRICTED),
-            assignable=(SOC_ANALYST,),
+            assignable=(SOC_ANALYST, SOC_INTERN),
         ),
         _role(
             REGIONAL_DELIVERY_MANAGER,
@@ -209,6 +212,30 @@ ROLES: dict[str, RoleDefinition] = {
             security=READ,
             access=WORK,
             permissions=(READ_RESTRICTED,),
+        ),
+        _role(
+            NOC_INTERN,
+            "NOC Intern",
+            "Assists on network tickets under NOC supervision.",
+            network=WORK,
+            security=READ,
+            access=READ,
+        ),
+        _role(
+            SOC_INTERN,
+            "SOC Intern",
+            "Assists on security tickets under SOC supervision.",
+            network=READ,
+            security=WORK,
+            access=READ,
+        ),
+        _role(
+            INFRA_INTERN,
+            "INFRA Intern",
+            "Assists on network and access tickets under INFRA supervision.",
+            network=WORK,
+            security=READ,
+            access=WORK,
         ),
     )
 }

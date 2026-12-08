@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from sqlalchemy import select, update
+from sqlalchemy import delete as sa_delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models import UserAccount
@@ -97,6 +97,18 @@ class SqlUserRepository:
         except IntegrityError as exc:
             raise EmailTaken(str(fields.get("email"))) from exc
 
+    async def delete(self, user_id: uuid.UUID) -> UserRecord | None:
+        try:
+            async with self._sessions() as session, session.begin():
+                row = await session.scalar(
+                    sa_delete(UserAccount)
+                    .where(UserAccount.id == user_id)
+                    .returning(UserAccount)
+                )
+                return _to_record(row) if row else None
+        except IntegrityError as exc:
+            raise ValueError("User has existing references") from exc
+
 
 class MemoryUserRepository:
     """In-memory repository for tests."""
@@ -132,3 +144,6 @@ class MemoryUserRepository:
         updated = replace(row, updated_at=datetime.now(UTC), **fields)
         self.rows[user_id] = updated
         return updated
+
+    async def delete(self, user_id: uuid.UUID) -> UserRecord | None:
+        return self.rows.pop(user_id, None)

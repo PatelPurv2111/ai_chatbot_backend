@@ -92,7 +92,7 @@ def test_who_may_manage_users() -> None:
 
 def test_only_the_director_may_assign_every_role() -> None:
     assert assignable_roles({"managing_director"}) == list(ROLES)
-    assert assignable_roles({"soc_team_lead"}) == ["soc_analyst"]
+    assert assignable_roles({"soc_team_lead"}) == ["soc_analyst", "soc_intern"]
     assert "managing_director" not in assignable_roles({"project_head"})
     # A permission is needed too: a role without one assigns nothing.
     assert assignable_roles({"support"}) == []

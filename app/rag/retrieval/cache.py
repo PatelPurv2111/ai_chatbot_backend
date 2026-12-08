@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import uuid
 from typing import Any
 
@@ -12,6 +13,9 @@ from app.core.authorization import CurrentUser
 from app.schemas.knowledge import Citation, KnowledgeSearchResponse, KnowledgeSearchResult
 
 
+logger = logging.getLogger(__name__)
+
+
 class RetrievalCache:
     """Caches knowledge search results per query, tenant, site, and security classifications."""
 
@@ -19,6 +23,19 @@ class RetrievalCache:
         self._redis_url = redis_url
         self._ttl_seconds = ttl_seconds
         self._client: redis.Redis | None = None
+        self.hits = 0
+        self.misses = 0
+        self.errors = 0
+
+    @property
+    def stats(self) -> dict[str, int | float]:
+        total = self.hits + self.misses
+        return {
+            "hits": self.hits,
+            "misses": self.misses,
+            "errors": self.errors,
+            "hit_rate": round(self.hits / total, 4) if total > 0 else 0.0,
+        }
 
     async def _get_client(self) -> redis.Redis | None:
         if not self._redis_url:
@@ -61,7 +78,11 @@ class RetrievalCache:
         try:
             raw = await client.get(key)
             if not raw:
+                self.misses += 1
+                logger.debug("RetrievalCache miss key=%s", key)
                 return None
+            self.hits += 1
+            logger.debug("RetrievalCache hit key=%s", key)
             data = json.loads(raw)
             results = [
                 KnowledgeSearchResult(
@@ -85,7 +106,9 @@ class RetrievalCache:
                 terms=data["terms"],
                 results=results,
             )
-        except (RedisError, Exception):
+        except (RedisError, Exception) as exc:
+            self.errors += 1
+            logger.debug("RetrievalCache get error: %s", exc)
             return None
 
     async def set(
