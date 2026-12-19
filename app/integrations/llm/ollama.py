@@ -100,7 +100,7 @@ class OllamaChatModel:
     def _payload(
         self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec], stream: bool
     ) -> dict[str, Any]:
-        # Ollama accepts integer -1 (for indefinite keep alive) or duration string e.g. "5m", "24h".
+        # Accept integer -1 for indefinite keep alive or a duration string.
         # String "-1" without units is rejected by Go duration parser in Ollama.
         keep_alive: int | str
         if isinstance(self._keep_alive, str) and self._keep_alive.strip() == "-1":
@@ -118,6 +118,18 @@ class OllamaChatModel:
         if tools:
             payload["tools"] = [tool_schema(tool) for tool in tools]
         return payload
+
+    async def complete_structured(
+        self, messages: Sequence[ModelMessage], schema: dict[str, Any]
+    ) -> ModelReply:
+        payload = self._payload(messages, [], stream=False)
+        payload["format"] = schema
+        payload["messages"].append({"role": "system", "content": json.dumps(schema)})
+        body = await self._post(payload)
+        try:
+            return ModelReply(str(body["message"]["content"]))
+        except (KeyError, TypeError) as exc:
+            raise ChatModelError("Malformed structured response") from exc
 
     async def complete(
         self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]

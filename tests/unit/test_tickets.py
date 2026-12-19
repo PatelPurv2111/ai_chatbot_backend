@@ -29,7 +29,7 @@ def test_ticket_search_filters_by_site_as_well_as_customer(client: TestClient) -
     response = client.get("/api/v1/tickets", headers={"X-Development-User": "milind"})
 
     ids = [item["id"] for item in response.json()["items"]]
-    assert ids == ["INC-1038", "INC-0968", "INC-0942"]
+    assert ids == ["INC-DEMO-2001", "INC-1038", "INC-0968", "INC-0942"]
     assert {item["site_id"] for item in response.json()["items"]} == {"alpha-west"}
 
 
@@ -66,12 +66,12 @@ def test_ticket_search_paginates(client: TestClient) -> None:
     first = client.get("/api/v1/tickets?page=1&page_size=3", headers=NIKUNJ).json()
     second = client.get("/api/v1/tickets?page=2&page_size=3", headers=NIKUNJ).json()
 
-    assert first["total"] == second["total"] == 11
+    assert first["total"] == second["total"] == 12
     assert len(first["items"]) == len(second["items"]) == 3
     assert {i["id"] for i in first["items"]}.isdisjoint(
         i["id"] for i in second["items"]
     )
-    assert second["status_counts"] == {"Open": 2, "In progress": 1, "Resolved": 8}
+    assert second["status_counts"] == {"Open": 2, "In progress": 2, "Resolved": 8}
 
 
 def test_invalid_pagination_is_rejected(client: TestClient) -> None:

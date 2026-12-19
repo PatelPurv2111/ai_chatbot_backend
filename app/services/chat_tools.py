@@ -41,6 +41,9 @@ class SourceBook:
 
     def __init__(self) -> None:
         self.citations: list[ChatCitation] = []
+        self.passages: dict[str, str] = {}
+        self.retrieval_diagnostics: dict[str, Any] = {}
+        self.tool_results: dict[str, str] = {}
 
     def add(self, citation: ChatCitation) -> int:
         for existing in self.citations:
@@ -89,6 +92,10 @@ class ChatTool:
     needs: str
     run: Callable[[ToolContext, Any], Awaitable[ToolOutcome]]
 
+    @property
+    def source_group(self) -> str:
+        return "knowledge" if self.needs == "knowledge" else "tickets"
+
     def spec(self) -> ToolSpec:
         schema = self.arguments.model_json_schema()
         schema.pop("title", None)
@@ -97,15 +104,20 @@ class ChatTool:
         return ToolSpec(self.name, self.description, schema)
 
     def available_to(self, context: ToolContext) -> bool:
+        if not context.user.roles.intersection(self.roles):
+            return False
+        if self.needs == "changes":
+            if context.changes is None:
+                return False
+            policy = context.changes.policy(context.user)
+            return policy.enabled and any(action.allowed for action in policy.actions)
         services = {
             "tickets": context.tickets,
             "knowledge": context.knowledge,
             "similar": context.similar,
             "changes": context.changes,
         }
-        return services[self.needs] is not None and bool(
-            context.user.roles & set(self.roles)
-        )
+        return services[self.needs] is not None
 
 
 class Strict(BaseModel):
@@ -139,7 +151,12 @@ class SearchTicketsArgs(Strict):
         max_length=64,
         description="Exact priority filter: Critical, High, Medium or Low.",
     )
-    limit: int = Field(default=8, ge=1, le=10)
+    limit: int = Field(default=8, ge=1, le=100)
+    page: int = Field(default=1, ge=1)
+    fields: list[Literal["id", "subject", "status", "priority", "category"]] | None = (
+        None
+    )
+    sort_by: Literal["recent", "id"] = "recent"
 
 
 class TicketArgs(Strict):
@@ -176,17 +193,37 @@ async def find_tickets(context: ToolContext, args: SearchTicketsArgs) -> ToolOut
     filters = TicketFilters(
         query=args.query, status=args.status, priority=args.priority
     )
-    page = await context.tickets.search(context.user, filters, 1, args.limit)
+    page = await context.tickets.search(
+        context.user, filters, args.page, args.limit, sort_by_id=args.sort_by == "id"
+    )
     ids = [ticket.id for ticket in page.items]
+    fields = (
+        list(dict.fromkeys(["id", *args.fields])) if args.fields is not None else None
+    )
+    rows = [
+        {field: getattr(ticket, field) for field in fields}
+        if fields is not None
+        else _ticket_brief(ticket)
+        for ticket in page.items
+    ]
     return ToolOutcome(
         status="ok",
         data={
             "total_matches": page.total,
-            "tickets": [_ticket_brief(ticket) for ticket in page.items],
+            "tickets": rows,
+            "page": page.page,
+            "page_size": page.page_size,
+            "returned_count": len(rows),
+            "has_more": page.page * page.page_size < page.total,
         },
-        summary=f"Found {_plural(page.total, 'ticket')}",
+        summary=f"Returned {len(rows)} of {page.total} tickets (page {page.page})",
         ticket_ids=ids,
-        audit={"returned_ids": ids, "total": page.total},
+        audit={
+            "returned_ids": ids,
+            "total": page.total,
+            "page": page.page,
+            "page_size": page.page_size,
+        },
     )
 
 
@@ -248,6 +285,7 @@ async def search_knowledge(
     response = await context.knowledge.search(
         context.user, " ".join(args.query.split()), 4, KNOWLEDGE_EXCERPT_LENGTH
     )
+    context.sources.retrieval_diagnostics = response.diagnostics
     passages = []
     for result in response.results:
         citation_snippet = (
@@ -263,6 +301,11 @@ async def search_knowledge(
                 classification=result.classification,
                 cited=False,
             )
+        )
+        context.sources.passages[f"p{source}"] = (
+            f"Document: {result.citation.title}\nVersion: {result.citation.version}\n"
+            f"Page: {result.citation.page}\nSection: {result.citation.section or ''}\n"
+            + (result.text[:4000] if result.text else result.snippet)
         )
         passages.append(
             {
@@ -407,7 +450,10 @@ TOOLS: tuple[ChatTool, ...] = (
         label="Search tickets",
         description=(
             "Search service desk tickets the user can access. Returns ID, subject, "
-            "status, priority and site for each match."
+            "status, priority and site by default. For lists use page, limit "
+            "(50 per page), sort_by=id and fields for the needed columns. "
+            "Returns total matches and has_more; a page is not the complete list. "
+            "Category is available via fields."
         ),
         arguments=SearchTicketsArgs,
         roles=TICKET_READ_ROLES,
@@ -451,7 +497,11 @@ TOOLS: tuple[ChatTool, ...] = (
             "Write down a proposed change to a ticket: a comment, a new status or a "
             "new priority. This only drafts it. Nothing is changed until the user "
             "confirms it in the app, and status and priority also need a second "
-            "person's approval. Use only when the user clearly asks for the change."
+            "person's approval. Use only when the user clearly asks for the change. "
+            "Permissions depend on the ticket category and are checked by the backend. "
+            "For add_comment, value is the exact note. For set_status or set_priority, "
+            "value must be an allowed option and a reason is required. Ask for missing "
+            "information. Never create or assign a ticket with this tool."
         ),
         arguments=DraftChangeArgs,
         roles=TICKET_DRAFT_ROLES,

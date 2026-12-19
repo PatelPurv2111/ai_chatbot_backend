@@ -29,11 +29,21 @@ class TicketService:
         self._provider = provider
 
     async def search(
-        self, user: CurrentUser, filters: TicketFilters, page: int, page_size: int
+        self,
+        user: CurrentUser,
+        filters: TicketFilters,
+        page: int,
+        page_size: int,
+        *,
+        sort_by_id: bool = False,
     ) -> TicketPage:
         candidates = await self._provider.search(filters, user.customer_ids)
         # Re-check every result: the provider's customer filter is not trusted alone.
         allowed = [ticket for ticket in candidates if can_access(user, ticket)]
+        if page < 1 or page_size < 1 or page_size > 100:
+            raise ValueError("Invalid ticket pagination")
+        if sort_by_id:
+            allowed.sort(key=lambda ticket: ticket.id)
         start = (page - 1) * page_size
         return TicketPage(
             items=allowed[start : start + page_size],

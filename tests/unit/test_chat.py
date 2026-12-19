@@ -2,6 +2,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator, Iterator, Sequence
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -358,7 +359,6 @@ def test_how_to_answered_from_memory_is_replaced_by_a_document_search(
 def test_document_guide_question_is_searched_before_answering(api: TestClient) -> None:
     model = use_model(
         ScriptedModel(
-            ModelReply("Cisco offers inline and bypass deployment formats."),
             ModelReply("The approved documents available to me do not cover that."),
         )
     )
@@ -374,7 +374,26 @@ def test_document_guide_question_is_searched_before_answering(api: TestClient) -
     assert answer["content"] == (
         "The approved documents available to me do not cover that."
     )
-    assert "inline and bypass" not in str(model.requests[-1][0])
+    assert len(model.requests) == 1
+    assert model.requests[0][1] == []
+    assert model.requests[0][0][-2].role == "tool"
+
+
+def test_explicit_ticket_status_and_priority_uses_one_model_round(
+    api: TestClient, audit_log: MemoryAuditRecorder
+) -> None:
+    model = use_model(ScriptedModel(ModelReply("INC-1035 is open and critical.")))
+
+    answer = ask(api, "What are the status and priority of ticket INC-1035?")[
+        "assistant_message"
+    ]
+
+    [lookup] = answer["tool_calls"]
+    assert lookup["name"] == "ticket_details"
+    assert lookup["ticket_ids"] == ["INC-1035"]
+    assert answer["meta"]["rounds"] == 1
+    assert model.requests[0][1] == []
+    assert len(tool_events(audit_log)) == 1
 
 
 def test_small_talk_is_answered_without_a_forced_search(api: TestClient) -> None:
@@ -386,7 +405,11 @@ def test_small_talk_is_answered_without_a_forced_search(api: TestClient) -> None
 
 
 def test_tool_rounds_are_capped_and_an_answer_is_forced(api: TestClient) -> None:
-    model = use_model(ScriptedModel(ModelReply("", (call("find_tickets", {}),))))
+    lookups = [
+        ModelReply("", (call("find_tickets", {"query": query}),))
+        for query in ("vpn", "dns", "router", "firewall")
+    ]
+    model = use_model(ScriptedModel(*lookups, ModelReply(""), ModelReply("Done.")))
 
     body = ask(api, "Loop forever")
 
@@ -394,6 +417,24 @@ def test_tool_rounds_are_capped_and_an_answer_is_forced(api: TestClient) -> None
     # 4 tool rounds, a forced answer, then one retry because that came back empty.
     assert len(model.requests) == 6
     assert model.requests[-2][1] == model.requests[-1][1] == []  # no tools offered
+
+
+def test_repeated_completed_lookup_ends_tool_rounds(
+    api: TestClient, audit_log: MemoryAuditRecorder
+) -> None:
+    model = use_model(
+        ScriptedModel(
+            ModelReply("", (call("find_tickets", {"query": "SIEM"}),)),
+            ModelReply("", (call("find_tickets", '{"limit":null,"query":"SIEM"}'),)),
+            ModelReply("INC-1035 is open."),
+        )
+    )
+
+    answer = ask(api, "Any SIEM tickets?")["assistant_message"]
+
+    assert len(answer["tool_calls"]) == len(tool_events(audit_log)) == 1
+    assert len(model.requests) == 3
+    assert model.requests[-1][1] == []
 
 
 def test_empty_model_answer_gets_a_safe_fallback(api: TestClient) -> None:
@@ -428,6 +469,33 @@ def test_follow_up_questions_send_history(api: TestClient) -> None:
         "First answer.",
     ]
     assert detail.json()["title"] == "First question"
+
+
+def test_follow_up_fetches_only_the_configured_window(
+    api: TestClient,
+    chats: MemoryChatRepository,
+    use_settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_settings(chat_history_turns=1)
+    model = use_model(ScriptedModel(ModelReply("Answer.")))
+    session_id = ask(api, "First question")["session"]["id"]
+    ask(api, "Second question", session_id=session_id)
+    model.requests.clear()
+    recent = AsyncMock(wraps=chats.recent_messages)
+    full_history = AsyncMock(wraps=chats.messages)
+    monkeypatch.setattr(chats, "recent_messages", recent)
+    monkeypatch.setattr(chats, "messages", full_history)
+
+    ask(api, "Third question", session_id=session_id)
+
+    recent.assert_awaited_once_with(uuid.UUID(session_id), 2)
+    full_history.assert_not_awaited()
+    assert [message.content for message in model.requests[0][0][1:]] == [
+        "Second question",
+        "Answer.",
+        "Third question",
+    ]
 
 
 def test_other_users_cannot_see_or_continue_a_conversation(
@@ -477,7 +545,9 @@ def test_model_failure_returns_safe_error_and_saves_nothing(
             yield  # makes this an async generator
 
     app.dependency_overrides[get_chat_model] = DownModel
-    response = api.post(MESSAGES, json={"content": "What is the status of INC-1042?"}, headers=NIKUNJ)
+    response = api.post(
+        MESSAGES, json={"content": "What is the status of INC-1042?"}, headers=NIKUNJ
+    )
 
     assert response.status_code == 503
     assert "10.0.0.5" not in response.text
@@ -510,6 +580,26 @@ def test_tools_endpoint_lists_what_the_user_may_use(api: TestClient) -> None:
 
 def test_chat_requires_authentication(api: TestClient) -> None:
     assert api.post(MESSAGES, json={"content": "hi"}).status_code == 401
+
+
+def test_account_answer_uses_authenticated_context_with_no_tools(
+    api: TestClient,
+) -> None:
+    model = ScriptedModel(
+        ModelReply("Your account name/username is Nikunj Mateida."),
+        ModelReply("Your account name/username is Rohan."),
+    )
+    use_model(model)
+    first = api.post(MESSAGES, json={"content": "What is my name?"}, headers=NIKUNJ)
+    second = api.post(MESSAGES, json={"content": "What is my name?"}, headers=ROHAN)
+    assert first.status_code == second.status_code == 200
+    assert "Nikunj Mateida" in first.json()["assistant_message"]["content"]
+    assert "Rohan" in second.json()["assistant_message"]["content"]
+    assert "Nikunj Mateida" not in second.json()["assistant_message"]["content"]
+    assert len(model.requests) == 2
+    assert all(tools == [] for _, tools in model.requests)
+    assert first.json()["assistant_message"]["tool_calls"] == []
+    assert second.json()["assistant_message"]["tool_calls"] == []
 
 
 # --- Streaming ------------------------------------------------------------------------
@@ -809,7 +899,9 @@ def test_ollama_adapter_custom_keep_alive() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.update(json.loads(request.content))
-        return httpx.Response(200, json={"message": {"role": "assistant", "content": "ok"}})
+        return httpx.Response(
+            200, json={"message": {"role": "assistant", "content": "ok"}}
+        )
 
     adapter = OllamaChatModel(
         "http://ollama.test",
@@ -1082,7 +1174,9 @@ def test_model_errors_are_counted(api: TestClient) -> None:
     before = CHAT_ANSWERS.value(outcome="model_error")
     app.dependency_overrides[get_chat_model] = DownModel
 
-    api.post(MESSAGES, json={"content": "What is the status of INC-1042?"}, headers=NIKUNJ)
+    api.post(
+        MESSAGES, json={"content": "What is the status of INC-1042?"}, headers=NIKUNJ
+    )
     stream_events(api, "What is the status of INC-1042?")
 
     assert CHAT_ANSWERS.value(outcome="model_error") == before + 2
@@ -1262,3 +1356,149 @@ def test_fast_greeting_reply_is_strict() -> None:
     assert _fast_greeting_reply("Thanks.") is not None
     assert _fast_greeting_reply("Hi, check INC-1042") is None
     assert _fast_greeting_reply("VPN down?") is None
+
+
+def test_uncited_knowledge_claim_gets_one_correction_then_abstains(api):
+    model = use_model(
+        ScriptedModel(
+            ModelReply("", (call("search_knowledge", {"query": "LNK-DOWN-17"}),)),
+            ModelReply("Run an invented command."),
+            ModelReply("Run another invented command."),
+        )
+    )
+    answer = ask(api, "LNK-DOWN-17?")["assistant_message"]
+    assert "supported answer" in answer["content"]
+    assert not any(c["cited"] for c in answer["citations"])
+    assert len(model.requests) == 3
+
+
+def test_draft_capabilities_follow_category_permissions(api):
+    model = use_model(ScriptedModel(ModelReply("Ready.")))
+    ask(api, "Explain what I can do", headers={"X-Development-User": "kuldeep"})
+    prompt = model.requests[0][0][0].content
+    assert "You are read-only" not in prompt
+    assert "Network draft actions: add_comment, set_status" in prompt
+    assert "Security draft actions: none" in prompt
+    assert "confirm it in the app" in prompt
+
+
+def test_disabled_writes_hide_draft_tool_even_with_a_change_service(api, use_settings):
+    from app.core.development_identities import DEVELOPMENT_USERS
+    from app.services.chat_tools import TOOLS
+
+    settings = use_settings(ticket_writes_enabled=False)
+    service = ChangeService(
+        MemoryChangeRepository(),
+        TicketService(DevelopmentTicketProvider()),
+        DevelopmentTicketProvider(),
+        settings,
+    )
+    context = ToolContext(
+        DEVELOPMENT_USERS["kuldeep"],
+        TicketService(DevelopmentTicketProvider()),
+        None,
+        SourceBook(),
+        changes=service,
+    )
+    tool = next(t for t in TOOLS if t.name == "draft_ticket_change")
+    assert not tool.available_to(context)
+
+
+def test_registered_tools_have_strict_schemas_and_unique_dispatch():
+    from app.services.chat_tools import TOOLS
+
+    names = [t.name for t in TOOLS]
+    assert len(names) == len(set(names)) == 6
+    assert len({n.split("_")[0] for n in names}) == 6
+    for tool in TOOLS:
+        assert callable(tool.run)
+        assert tool.arguments.model_config["extra"] == "forbid"
+        assert tool.spec().name == tool.name
+    draft = next(t for t in TOOLS if t.name == "draft_ticket_change")
+    actions = draft.spec().parameters["properties"]["action"]["enum"]
+    assert set(actions) == {"add_comment", "set_status", "set_priority"}
+
+
+def test_retrieval_first_api_returns_validation_metadata(api, use_settings):
+    from tests.unit.test_reliable_rag import OK, StructuredModel, draft
+
+    use_settings(chat_retrieval_first=True, chat_evidence_validation=True)
+    model = StructuredModel(draft("LNK-DOWN-17 is documented.", "LNK-DOWN-17"), OK)
+    use_model(model)
+    answer = ask(api, "Explain error LNK-DOWN-17")["assistant_message"]
+    assert answer["meta"]["route"] == "knowledge"
+    assert answer["meta"]["rounds"] == 2
+    assert answer["meta"]["validation"] is True
+    assert answer["meta"]["ranking_policy"] == "hybrid"
+    assert answer["tool_calls"][0]["name"] == "search_knowledge"
+    assert any(c["cited"] for c in answer["citations"])
+
+
+def test_retrieval_first_empty_stream_never_invents_a_draft(api, use_settings):
+    from app.services.grounding import INSUFFICIENT
+    from tests.unit.test_reliable_rag import StructuredModel
+
+    use_settings(chat_retrieval_first=True, chat_evidence_validation=True)
+    model = StructuredModel()
+    use_model(model)
+    from app.services.knowledge import get_knowledge_service
+    from tests.unit.test_reliable_rag import Knowledge
+
+    app.dependency_overrides[get_knowledge_service] = lambda: Knowledge([], empty=True)
+    response = api.post(
+        STREAM,
+        json={"content": "According to these documents, what is fictional XYZ-999?"},
+        headers=NIKUNJ,
+    )
+    events = [json.loads(line) for line in response.text.splitlines()]
+    assert events[-1]["type"] == "done"
+    assert events[-1]["response"]["assistant_message"]["content"] == INSUFFICIENT
+    assert [e["text"] for e in events if e["type"] == "delta"] == [INSUFFICIENT]
+    assert model.log == []
+
+
+def test_ticket_classification_roundtrip_and_reopened_session(api, use_settings):
+    from app.services.knowledge import get_knowledge_service
+    from tests.unit.test_reliable_rag import StructuredModel
+    from tests.unit.test_source_planning import BASIS_QUESTION, QUESTION, NoDocuments
+
+    use_settings(chat_retrieval_first=True, chat_evidence_validation=True)
+    use_model(StructuredModel())
+    app.dependency_overrides[get_knowledge_service] = NoDocuments
+    first = ask(api, QUESTION)
+    assert first["assistant_message"]["content"] == BASIS_QUESTION
+    assert first["assistant_message"]["tool_calls"] == []
+    session_id = first["session"]["id"]
+    reopened = api.get("/api/v1/chat/sessions/" + session_id, headers=NIKUNJ)
+    assert reopened.status_code == 200
+    assert reopened.json()["messages"][-1]["meta"]["source_plan"][
+        "classification_requested"
+    ]
+    result = ask(api, "by category", session_id=session_id)["assistant_message"]
+    assert result["content"].startswith("| Ticket number | Category |")
+    assert result["tool_calls"][0]["name"] == "find_tickets"
+    assert result["tool_calls"][0]["arguments"]["page"] == 1
+    assert result["meta"]["source_plan"]["classify_by"] == "category"
+    assert result["meta"]["rounds"] == 0
+
+
+def test_ticket_table_stream_follows_tool_result(api, use_settings):
+    from app.services.knowledge import get_knowledge_service
+    from tests.unit.test_reliable_rag import StructuredModel
+    from tests.unit.test_source_planning import NoDocuments
+
+    use_settings(chat_retrieval_first=True, chat_evidence_validation=True)
+    use_model(StructuredModel())
+    app.dependency_overrides[get_knowledge_service] = NoDocuments
+    response = api.post(
+        STREAM, json={"content": "List all ticket numbers only"}, headers=NIKUNJ
+    )
+    events = [json.loads(line) for line in response.text.splitlines()]
+    assert events[-1]["type"] == "done"
+    assert next(i for i, e in enumerate(events) if e["type"] == "tool_finished") < next(
+        i for i, e in enumerate(events) if e["type"] == "delta"
+    )
+    assert len([e for e in events if e["type"] == "delta"]) == 1
+    assert events[-1]["response"]["assistant_message"]["meta"]["executed_tools"] == [
+        "find_tickets"
+    ]
