@@ -204,8 +204,8 @@ def test_reindexing_skips_unchanged_and_drops_removed_tickets() -> None:
     shrunk = SimilarIncidentService(store, HashingEmbedder(), Shrunk(), THRESHOLDS)
     after_removal = asyncio.run(shrunk.index())
 
-    assert (first.indexed, first.unchanged) == (11, 0)
-    assert (again.indexed, again.unchanged) == (0, 11)
+    assert (first.indexed, first.unchanged) == (12, 0)
+    assert (again.indexed, again.unchanged) == (0, 12)
     assert after_removal.removed == 1
 
 

@@ -4,25 +4,38 @@ import hashlib
 import json
 import logging
 import uuid
-from typing import Any
 
+from pydantic import ValidationError
 from redis import asyncio as redis
 from redis.exceptions import RedisError
 
 from app.core.authorization import CurrentUser
-from app.schemas.knowledge import Citation, KnowledgeSearchResponse, KnowledgeSearchResult
-
+from app.core.metrics import RETRIEVAL_CACHE
+from app.rag.citations.snippets import SNIPPET_LENGTH
+from app.rag.retrieval.access import allowed_classifications
+from app.schemas.knowledge import KnowledgeSearchResponse
 
 logger = logging.getLogger(__name__)
 
 
 class RetrievalCache:
-    """Caches knowledge search results per query, tenant, site, and security classifications."""
-
-    def __init__(self, redis_url: str | None = None, ttl_seconds: int = 1800) -> None:
-        self._redis_url = redis_url
+    def __init__(
+        self,
+        redis_url: str | None = None,
+        ttl_seconds: int = 1800,
+        *,
+        collection: str = "knowledge_chunks",
+        ranking: str = "",
+    ) -> None:
+        self._client = (
+            redis.from_url(redis_url, socket_connect_timeout=1, socket_timeout=1)
+            if redis_url
+            else None
+        )
+        self._ranking = ranking
         self._ttl_seconds = ttl_seconds
-        self._client: redis.Redis | None = None
+        self._namespace = f"kcache:v2:{collection}"
+        self._generation_key = f"{self._namespace}:generation"
         self.hits = 0
         self.misses = 0
         self.errors = 0
@@ -37,125 +50,86 @@ class RetrievalCache:
             "hit_rate": round(self.hits / total, 4) if total > 0 else 0.0,
         }
 
-    async def _get_client(self) -> redis.Redis | None:
-        if not self._redis_url:
-            return None
+    async def key(
+        self,
+        user: CurrentUser,
+        query: str,
+        limit: int,
+        snippet_length: int = SNIPPET_LENGTH,
+    ) -> str | None:
         if self._client is None:
-            try:
-                self._client = redis.from_url(
-                    self._redis_url, socket_connect_timeout=1, socket_timeout=1
-                )
-            except Exception:
-                return None
-        return self._client
-
-    def _cache_key(self, user: CurrentUser, query: str, limit: int) -> str:
-        # Include user's permitted customer_ids, site_ids and classifications in the key
-        customers = ",".join(sorted(user.customer_ids))
-        sites = ",".join(sorted(user.site_ids))
-        roles = ",".join(sorted(user.roles))
-        q_norm = " ".join(query.strip().lower().split())
-
-        h = hashlib.sha256()
-        h.update(customers.encode())
-        h.update(b":")
-        h.update(sites.encode())
-        h.update(b":")
-        h.update(roles.encode())
-        h.update(b":")
-        h.update(f"limit={limit}".encode())
-        h.update(b":")
-        h.update(q_norm.encode())
-        return f"kcache:{h.hexdigest()}"
-
-    async def get(
-        self, user: CurrentUser, query: str, limit: int
-    ) -> KnowledgeSearchResponse | None:
-        client = await self._get_client()
-        if client is None:
             return None
-        key = self._cache_key(user, query, limit)
         try:
-            raw = await client.get(key)
-            if not raw:
-                self.misses += 1
-                logger.debug("RetrievalCache miss key=%s", key)
-                return None
-            self.hits += 1
-            logger.debug("RetrievalCache hit key=%s", key)
-            data = json.loads(raw)
-            results = [
-                KnowledgeSearchResult(
-                    citation=Citation(
-                        document_id=uuid.UUID(r["citation"]["document_id"]),
-                        title=r["citation"]["title"],
-                        version=r["citation"]["version"],
-                        page=r["citation"]["page"],
-                        section=r["citation"]["section"],
-                    ),
-                    snippet=r["snippet"],
-                    score=r["score"],
-                    classification=r["classification"],
-                    text=r.get("text", ""),
-                    dense_similarity=r.get("dense_similarity"),
-                )
-                for r in data["results"]
-            ]
-            return KnowledgeSearchResponse(
-                query=data["query"],
-                terms=data["terms"],
-                results=results,
-            )
-        except (RedisError, Exception) as exc:
+            raw = await self._client.get(self._generation_key)
+        except RedisError as exc:
             self.errors += 1
-            logger.debug("RetrievalCache get error: %s", exc)
+            logger.debug("Retrieval cache generation read failed: %s", exc)
             return None
+        generation = raw.decode() if raw else "initial"
+        material = json.dumps(
+            [
+                self._ranking,
+                sorted(user.customer_ids),
+                sorted(user.site_ids),
+                sorted(allowed_classifications(user)),
+                query,
+                limit,
+                snippet_length,
+            ]
+        )
+        digest = hashlib.sha256(material.encode()).hexdigest()
+        return f"{self._namespace}:{generation}:{digest}"
 
-    async def set(
-        self, user: CurrentUser, query: str, limit: int, response: KnowledgeSearchResponse
-    ) -> None:
-        client = await self._get_client()
-        if client is None:
+    async def get(self, key: str | None) -> KnowledgeSearchResponse | None:
+        if self._client is None or key is None:
+            return None
+        try:
+            raw = await self._client.get(key)
+            if raw is None:
+                RETRIEVAL_CACHE.inc(outcome="miss")
+                self.misses += 1
+                return None
+            response = KnowledgeSearchResponse.model_validate_json(raw)
+        except (RedisError, ValidationError) as exc:
+            self.errors += 1
+            logger.debug("Retrieval cache read failed: %s", exc)
+            return None
+        RETRIEVAL_CACHE.inc(outcome="hit")
+        self.hits += 1
+        return response
+
+    async def set(self, key: str | None, response: KnowledgeSearchResponse) -> None:
+        if self._client is None or key is None:
             return
-        key = self._cache_key(user, query, limit)
         try:
             payload = {
+                "diagnostics": response.diagnostics,
                 "query": response.query,
                 "terms": response.terms,
                 "results": [
                     {
-                        "citation": {
-                            "document_id": str(r.citation.document_id),
-                            "title": r.citation.title,
-                            "version": r.citation.version,
-                            "page": r.citation.page,
-                            "section": r.citation.section,
-                        },
-                        "snippet": r.snippet,
-                        "score": r.score,
-                        "classification": r.classification,
-                        "text": r.text,
-                        "dense_similarity": r.dense_similarity,
+                        **result.model_dump(mode="json"),
+                        "text": result.text,
+                        "dense_similarity": result.dense_similarity,
                     }
-                    for r in response.results
+                    for result in response.results
                 ],
             }
-            await client.set(key, json.dumps(payload), ex=self._ttl_seconds)
-        except (RedisError, Exception):
-            pass
+            await self._client.set(key, json.dumps(payload), ex=self._ttl_seconds)
+        except RedisError as exc:
+            self.errors += 1
+            logger.debug("Retrieval cache write failed: %s", exc)
 
     async def clear_all(self) -> None:
-        """Invalidate all retrieval cache keys on document ingestion or updates."""
-        client = await self._get_client()
-        if client is None:
+        """Rotate the generation so in-flight searches cannot repopulate it."""
+        if self._client is None:
             return
         try:
-            cursor = b"0"
-            while cursor:
-                cursor, keys = await client.scan(cursor=cursor, match="kcache:*", count=100)
-                if keys:
-                    await client.delete(*keys)
-                if cursor == b"0" or cursor == 0:
-                    break
-        except (RedisError, Exception):
-            pass
+            await self._client.set(self._generation_key, uuid.uuid4().hex)
+        except RedisError as exc:
+            self.errors += 1
+            logger.warning("Retrieval cache invalidation failed: %s", exc)
+
+    async def close(self) -> None:
+        if self._client is not None:
+            await self._client.aclose()

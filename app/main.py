@@ -22,7 +22,7 @@ from app.core.security_headers import SecurityHeadersMiddleware
 from app.domain.chat.model import ChatModelError
 from app.domain.tickets.provider import TicketProviderError
 from app.services.chat import MODEL_UNAVAILABLE
-from app.services.knowledge import KnowledgeUnavailable, get_embedder
+from app.services.knowledge import KnowledgeUnavailable, get_embedder, get_reranker
 from app.services.similar import SimilarUnavailable, build_similar_index
 
 configure_logging()
@@ -48,6 +48,35 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.rate_limiter = RateLimiter(
         settings.redis_url, settings.rate_limit_enabled
     )
+
+    async def warm_reranker() -> None:
+        import uuid
+
+        from app.rag.retrieval.store import ScoredChunk, StoredChunk
+
+        chunk = StoredChunk(
+            str(uuid.uuid4()),
+            "warmup",
+            "Warmup",
+            1,
+            0,
+            1,
+            None,
+            "VPN troubleshooting",
+            "*",
+            "*",
+            "public",
+        )
+        try:
+            await get_reranker(settings).rerank("VPN", [ScoredChunk(chunk, 1.0)] * 2)
+        except Exception:
+            structlog.get_logger().warning("reranker_warmup_failed")
+
+    reranker_warmup = (
+        asyncio.create_task(warm_reranker())
+        if settings.reranker_model and settings.reranker_warmup
+        else None
+    )
     # Background task: the API accepts requests while the model loads.
     warmup = (
         asyncio.create_task(_warm_up_embedder()) if settings.embedding_warmup else None
@@ -55,6 +84,8 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     yield
     if warmup is not None:
         warmup.cancel()
+    if reranker_warmup is not None:
+        reranker_warmup.cancel()
     await application.state.rate_limiter.close()
 
 

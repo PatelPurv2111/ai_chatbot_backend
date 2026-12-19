@@ -1,5 +1,6 @@
 """Qdrant storage for knowledge chunks: dense + sparse vectors, access payload."""
 
+import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -52,6 +53,7 @@ class ScoredChunk:
     chunk: StoredChunk
     score: float
     dense_similarity: float | None = None
+    retrieval_score: float | None = None
 
 
 class KnowledgeStore:
@@ -156,7 +158,11 @@ class KnowledgeStore:
             limit=limit,
             with_payload=True,
         )
-        return [str(p.payload.get("document_id")) for p in response.points if p.payload and p.payload.get("document_id")]
+        return [
+            str(p.payload.get("document_id"))
+            for p in response.points
+            if p.payload and p.payload.get("document_id")
+        ]
 
     async def delete_document(self, document_id: str) -> None:
         if await self._client.collection_exists(self._collection):
@@ -238,8 +244,20 @@ class KnowledgeStore:
                 dense = point.vector.get(DENSE)
                 if isinstance(dense, list):
                     dense_similarity = _cosine(dense_query, dense)
+            identifiers = re.findall(
+                r"\b[a-z]+(?:-[a-z0-9]+)*-\d+\b", text_query.lower()
+            )
+            exact = bool(identifiers) and all(
+                re.search(
+                    r"(?<!\w)" + re.escape(identifier) + r"(?!\w)",
+                    (point.payload or {}).get("text", "").lower(),
+                )
+                is not None
+                for identifier in identifiers
+            )
             if (
-                min_similarity is not None
+                not exact
+                and min_similarity is not None
                 and dense_similarity is not None
                 and dense_similarity < min_similarity
             ):

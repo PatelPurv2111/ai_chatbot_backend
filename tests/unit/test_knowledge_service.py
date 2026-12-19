@@ -1,9 +1,11 @@
 import uuid
+from unittest.mock import AsyncMock
 
 import pytest
 
 from app.core.development_identities import DEVELOPMENT_USERS
 from app.rag.reranking.reranker import NoopReranker
+from app.rag.retrieval.cache import RetrievalCache
 from app.rag.retrieval.store import ScoredChunk, StoredChunk
 from app.repositories.knowledge import MemoryDocumentRepository
 from app.services.knowledge import KnowledgeService
@@ -75,9 +77,7 @@ async def test_search_overfetches_then_deduplicates_same_document_page() -> None
         max_chunks_per_page=1,
     )
 
-    response = await service.search(
-        DEVELOPMENT_USERS["nikunj"], "inline IPS", limit=3
-    )
+    response = await service.search(DEVELOPMENT_USERS["nikunj"], "inline IPS", limit=3)
 
     assert store.candidate_count == 40
     assert [(item.citation.title, item.citation.page) for item in response.results] == [
@@ -89,3 +89,65 @@ async def test_search_overfetches_then_deduplicates_same_document_page() -> None
     assert response.results[0].dense_similarity == 0.75
     assert "text" not in response.model_dump()["results"][0]
     assert "dense_similarity" not in response.model_dump()["results"][0]
+
+
+@pytest.mark.asyncio
+async def test_repeat_search_skips_the_embedder_and_vector_store() -> None:
+    user = DEVELOPMENT_USERS["nikunj"]
+    candidate = result(str(uuid.uuid4()), "VPN Guide", 2, "Restart the VPN client.")
+    store = AsyncMock(spec=StubStore)
+    store.hybrid_search.return_value = [candidate]
+    embedder = AsyncMock(spec=StubEmbedder)
+    embedder.embed.return_value = [[1.0, 0.0]]
+    redis_values: dict[str, bytes] = {}
+
+    async def store_value(key: str, value: str, **kwargs: object) -> None:
+        redis_values[key] = value.encode()
+
+    cache = RetrievalCache("redis://fake:6379/0")
+    redis = AsyncMock()
+    redis.get.side_effect = redis_values.get
+    redis.set.side_effect = store_value
+    cache._client = redis
+    service = KnowledgeService(
+        store, embedder, NoopReranker(), MemoryDocumentRepository(), cache=cache
+    )
+
+    first = await service.search(user, "vpn client", limit=4)
+    cached = await service.search(user, "vpn client", limit=4)
+
+    assert first.results == cached.results
+    assert first.query == cached.query and first.terms == cached.terms
+    assert cached.diagnostics["cache_hit"] is True
+    assert cached.results[0].text == candidate.chunk.text
+    embedder.embed.assert_awaited_once()
+    store.hybrid_search.assert_awaited_once()
+
+    await cache.clear_all()
+    await service.search(user, "vpn client", limit=4)
+    assert store.hybrid_search.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_reranker_never_receives_an_unauthorized_candidate():
+    from dataclasses import replace
+    from unittest.mock import AsyncMock
+
+    candidate = result(str(uuid.uuid4()), "SIEM", 1, "SIEM response procedure")
+    denied = replace(
+        candidate,
+        chunk=replace(
+            candidate.chunk,
+            customer_id="customer-bravo",
+            site_id="bravo-central",
+            classification="restricted",
+        ),
+    )
+    reranker = AsyncMock()
+    reranker.rerank.return_value = []
+    service = KnowledgeService(
+        StubStore([denied]), StubEmbedder(), reranker, MemoryDocumentRepository()
+    )
+    response = await service.search(DEVELOPMENT_USERS["kuldeep"], "SIEM", 4)
+    reranker.rerank.assert_awaited_once_with("SIEM", [])
+    assert response.results == []

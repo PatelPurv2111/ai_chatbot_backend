@@ -3,7 +3,11 @@ import os
 from collections.abc import Callable, Iterator
 
 # Must be set before app settings load: tests never load the real embedding model.
+os.environ["CHAT_RETRIEVAL_FIRST"] = "false"
+os.environ["CHAT_EVIDENCE_VALIDATION"] = "false"
+os.environ["KNOWLEDGE_RANKING_POLICY"] = "hybrid"
 os.environ["EMBEDDING_WARMUP"] = "false"
+os.environ["RERANKER_MODEL"] = ""
 # The tests' bag-of-words embedder scores lower than BGE-M3; scale the cut-off to it.
 os.environ["KNOWLEDGE_MIN_SIMILARITY"] = "0.15"
 # The suite makes far more requests per minute than a person would. Tests that
@@ -17,9 +21,11 @@ from app.core.auth import get_user_repository  # noqa: E402
 from app.core.config import Settings, get_settings  # noqa: E402
 from app.domain.users.model import UserRecord  # noqa: E402
 from app.main import app  # noqa: E402
+from app.rag.retrieval.cache import RetrievalCache  # noqa: E402
 from app.repositories.users import MemoryUserRepository  # noqa: E402
 from app.services.accounts import AccountFields, AccountService  # noqa: E402
 from app.services.audit import AuditRecord, get_audit_recorder  # noqa: E402
+from app.services.knowledge import get_retrieval_cache  # noqa: E402
 
 
 class MemoryAuditRecorder:
@@ -38,6 +44,7 @@ def audit_log() -> MemoryAuditRecorder:
 @pytest.fixture
 def client(audit_log: MemoryAuditRecorder) -> Iterator[TestClient]:
     app.dependency_overrides[get_audit_recorder] = lambda: audit_log
+    app.dependency_overrides[get_retrieval_cache] = RetrievalCache
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

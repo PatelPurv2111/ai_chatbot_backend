@@ -2,8 +2,10 @@
 
 import hashlib
 import re
+import time
 import uuid
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import Depends
@@ -15,6 +17,7 @@ from app.rag.embeddings.dense import Embedder, get_sentence_transformer_embedder
 from app.rag.reranking.reranker import (
     NoopReranker,
     Reranker,
+    RerankerUnavailable,
     get_cross_encoder_reranker,
 )
 from app.rag.retrieval.access import can_read, qdrant_filter
@@ -64,7 +67,13 @@ class KnowledgeService:
         dictionary: DomainDictionary | None = None,
         enable_query_expansion: bool = False,
         cache: RetrievalCache | None = None,
+        reranker_top_k: int = 12,
+        ranking_policy: str = "rerank",
     ) -> None:
+        if ranking_policy not in {"hybrid", "rerank", "protected"}:
+            raise ValueError("Unknown ranking policy")
+        self._ranking_policy = ranking_policy
+        self._reranker_top_k = reranker_top_k
         self._store = store
         self._min_similarity = min_similarity
         self._embedder = embedder
@@ -85,14 +94,20 @@ class KnowledgeService:
         dense: list[float] | None = None,
     ) -> KnowledgeSearchResponse:
         """``dense``: the query's embedding, when the caller already has it."""
-        # 1. Check Redis retrieval cache (1-2ms response on hit)
-        cached = await self._cache.get(user, query, limit)
+        cache_key = await self._cache.key(user, query, limit, snippet_length)
+        cached = await self._cache.get(cache_key)
         if cached is not None:
-            return cached
+            return cached.model_copy(
+                update={"diagnostics": {**cached.diagnostics, "cache_hit": True}}
+            )
 
+        embedding_ms = 0.0
+        retrieval_started = time.perf_counter()
         try:
             if dense is None:
+                embedding_started = time.perf_counter()
                 [dense] = await self._embedder.embed([query])
+                embedding_ms += (time.perf_counter() - embedding_started) * 1000
             candidates = await self._store.hybrid_search(
                 dense,
                 query,
@@ -102,11 +117,14 @@ class KnowledgeService:
                 self._candidate_count,
             )
 
+            rankings = [candidates]
             # Alternate query expansion: retrieve additional candidates if enabled
             if self._enable_query_expansion and len(candidates) < limit * 2:
                 alternates = self._dictionary.generate_alternate_queries(query)
                 if alternates:
+                    embedding_started = time.perf_counter()
                     alt_vectors = await self._embedder.embed(alternates)
+                    embedding_ms += (time.perf_counter() - embedding_started) * 1000
                     for alt_q, alt_vec in zip(alternates, alt_vectors, strict=True):
                         alt_candidates = await self._store.hybrid_search(
                             alt_vec,
@@ -116,11 +134,20 @@ class KnowledgeService:
                             self._min_similarity,
                             self._candidate_count,
                         )
-                        existing_ids = {c.chunk.point_id() for c in candidates}
-                        for cand in alt_candidates:
-                            if cand.chunk.point_id() not in existing_ids:
-                                candidates.append(cand)
-                                existing_ids.add(cand.chunk.point_id())
+                        rankings.append(alt_candidates)
+            fused: dict[str, ScoredChunk] = {}
+            scores: dict[str, float] = {}
+            for index, ranking in enumerate(rankings):
+                for rank, item in enumerate(ranking, 1):
+                    key = item.chunk.point_id()
+                    fused.setdefault(key, item)
+                    scores[key] = scores.get(key, 0.0) + (2 if index == 0 else 1) / (
+                        60 + rank
+                    )
+            candidates = [
+                fused[key]
+                for key in sorted(scores, key=scores.__getitem__, reverse=True)
+            ]
         except Exception as exc:
             raise KnowledgeUnavailable(f"{type(exc).__name__}: {exc}") from exc
         # Defence in depth: never return a chunk the policy would deny, even if the
@@ -135,11 +162,65 @@ class KnowledgeService:
                 result.chunk.classification,
             )
         ]
-        ranked = self._diversify(
-            await self._reranker.rerank(query, allowed), limit
-        )
+        # Deduplicate before paying for cross-encoder inference.
+        unique = []
+        seen = set()
+        for item in allowed:
+            content_key = (
+                item.chunk.document_id,
+                " ".join(item.chunk.text.casefold().split()),
+            )
+            if content_key not in seen:
+                unique.append(item)
+                seen.add(content_key)
+        pool = unique[: min(40, max(limit, self._reranker_top_k))]
+        if isinstance(self._reranker, NoopReranker):
+            pool = unique
+        retrieval_ms = (time.perf_counter() - retrieval_started) * 1000 - embedding_ms
+        ranking_started = time.perf_counter()
+        cacheable = True
+        cross_scores: dict[str, float] = {}
+        try:
+            if self._ranking_policy == "hybrid":
+                reranked = unique
+            else:
+                reranked = await self._reranker.rerank(query, pool)
+                if not isinstance(self._reranker, NoopReranker):
+                    cross_scores = {r.chunk.point_id(): r.score for r in reranked}
+                if self._ranking_policy == "protected" and unique:
+                    best = unique[0]
+                    reranked = [best] + [
+                        r
+                        for r in reranked
+                        if r.chunk.point_id() != best.chunk.point_id()
+                    ]
+        except RerankerUnavailable:
+            reranked = unique
+            cacheable = False
+        ranked = self._diversify(reranked, limit)
         terms = query_terms(query)
-        return KnowledgeSearchResponse(
+        response = KnowledgeSearchResponse(
+            diagnostics={
+                "ranking_policy": self._ranking_policy,
+                "cache_hit": False,
+                "embedding_ms": round(embedding_ms, 2),
+                "retrieval_ms": round(retrieval_ms, 2),
+                "ranking_ms": round((time.perf_counter() - ranking_started) * 1000, 2),
+                "fallback": not cacheable,
+                "effective_ranking_policy": (
+                    "hybrid"
+                    if not cacheable or isinstance(self._reranker, NoopReranker)
+                    else self._ranking_policy
+                ),
+                "candidates": [
+                    {
+                        "passage_id": r.chunk.point_id(),
+                        "hybrid_rank": i + 1,
+                        "cross_encoder_score": cross_scores.get(r.chunk.point_id()),
+                    }
+                    for i, r in enumerate(unique)
+                ],
+            },
             query=query,
             terms=terms,
             results=[
@@ -164,13 +245,11 @@ class KnowledgeService:
                 for result in ranked
             ],
         )
-        # Store in Redis retrieval cache for instant hits
-        await self._cache.set(user, query, limit, response)
+        if cacheable:
+            await self._cache.set(cache_key, response)
         return response
 
-    def _diversify(
-        self, ranked: list[ScoredChunk], limit: int
-    ) -> list[ScoredChunk]:
+    def _diversify(self, ranked: list[ScoredChunk], limit: int) -> list[ScoredChunk]:
         """Drop repeated chunks from one page while keeping separate passages."""
         selected: list[ScoredChunk] = []
         page_counts: Counter[tuple[str, int]] = Counter()
@@ -184,8 +263,7 @@ class KnowledgeService:
                 document_id == result.chunk.document_id
                 and tokens
                 and previous_tokens
-                and len(tokens & previous_tokens) / len(tokens | previous_tokens)
-                >= 0.9
+                and len(tokens & previous_tokens) / len(tokens | previous_tokens) >= 0.9
                 for document_id, previous_tokens in selected_tokens
             )
             if is_repeated:
@@ -259,8 +337,13 @@ def get_reranker(settings: Settings = Depends(get_settings)) -> Reranker:
         return NoopReranker()
     return get_cross_encoder_reranker(
         settings.reranker_model,
-        settings.embedding_device,
+        settings.reranker_device,
         settings.embedding_local_files_only,
+        settings.reranker_revision,
+        settings.reranker_batch_size,
+        settings.reranker_max_length,
+        settings.reranker_timeout_seconds,
+        settings.reranker_max_concurrent,
     )
 
 
@@ -276,18 +359,33 @@ def get_document_repository(
     return SqlDocumentRepository(settings.database_url)
 
 
-from functools import lru_cache
-
-
 @lru_cache(maxsize=4)
-def _build_retrieval_cache(redis_url: str | None) -> RetrievalCache:
-    return RetrievalCache(redis_url=redis_url)
+def _build_retrieval_cache(
+    redis_url: str, collection: str, ranking: str
+) -> RetrievalCache:
+    return RetrievalCache(redis_url, collection=collection, ranking=ranking)
 
 
 def get_retrieval_cache(
     settings: Settings = Depends(get_settings),
 ) -> RetrievalCache:
-    return _build_retrieval_cache(settings.redis_url)
+    ranking = str(
+        (
+            "rrf-v4-extraction-v2",
+            settings.knowledge_ranking_policy,
+            settings.embedding_model,
+            settings.reranker_model,
+            settings.reranker_revision,
+            settings.reranker_top_k,
+            settings.reranker_max_length,
+            settings.knowledge_candidate_count,
+            settings.knowledge_min_similarity,
+            settings.knowledge_query_expansion,
+        )
+    )
+    return _build_retrieval_cache(
+        settings.redis_url, settings.knowledge_collection, ranking
+    )
 
 
 def get_knowledge_service(
@@ -307,4 +405,6 @@ def get_knowledge_service(
         settings.knowledge_candidate_count,
         enable_query_expansion=settings.knowledge_query_expansion,
         cache=cache,
+        reranker_top_k=settings.reranker_top_k,
+        ranking_policy=settings.knowledge_ranking_policy,
     )
