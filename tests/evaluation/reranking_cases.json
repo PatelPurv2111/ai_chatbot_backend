@@ -1,0 +1,1201 @@
+{
+  "description": "Synthetic labelled reranking probes over the fixed sample corpus. Followups include explicit antecedents.",
+  "cases": [
+    {
+      "id": "english-0",
+      "category": "english",
+      "question": "What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "english-1",
+      "category": "english",
+      "question": "At what round-trip time is latency at the north site considered critical?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "150 ms"
+      ]
+    },
+    {
+      "id": "english-2",
+      "category": "english",
+      "question": "Users report slow file shares and dropped video calls. What network thresholds should I check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "80 ms",
+        "150 ms"
+      ]
+    },
+    {
+      "id": "english-3",
+      "category": "english",
+      "question": "The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "english-4",
+      "category": "english",
+      "question": "A user gets VPN-809. Which UDP port should they check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "english-5",
+      "category": "english",
+      "question": "Who approves a firewall rule change?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ]
+    },
+    {
+      "id": "english-6",
+      "category": "english",
+      "question": "How quickly must a critical SIEM alert be acknowledged?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "SIEM Alert Triage Playbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Alert severities"
+          ]
+        }
+      ],
+      "facts": [
+        "10 minutes"
+      ]
+    },
+    {
+      "id": "english-7",
+      "category": "english",
+      "question": "How long must a password be?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "IT Acceptable Use Policy",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Passwords"
+          ]
+        }
+      ],
+      "facts": [
+        "14 characters"
+      ]
+    },
+    {
+      "id": "english-8",
+      "category": "english",
+      "question": "According to the approved documents, What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "english-9",
+      "category": "english",
+      "question": "According to the approved documents, At what round-trip time is latency at the north site considered critical?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "150 ms"
+      ]
+    },
+    {
+      "id": "english-10",
+      "category": "english",
+      "question": "According to the approved documents, Users report slow file shares and dropped video calls. What network thresholds should I check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "80 ms",
+        "150 ms"
+      ]
+    },
+    {
+      "id": "english-11",
+      "category": "english",
+      "question": "According to the approved documents, The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "hinglish-0",
+      "category": "hinglish",
+      "question": "Uplink par LNK-DOWN-17 aa raha hai, kya karna chahiye?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "hinglish-1",
+      "category": "hinglish",
+      "question": "North site par critical latency ka threshold kitna hai?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "150 ms"
+      ]
+    },
+    {
+      "id": "hinglish-2",
+      "category": "hinglish",
+      "question": "File shares slow hain aur video calls drop ho rahi hain, kaunse thresholds check kare?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "80 ms",
+        "150 ms"
+      ]
+    },
+    {
+      "id": "hinglish-3",
+      "category": "hinglish",
+      "question": "Optical fiber uplink fail ho gaya aur mobile backup chal raha hai, ab kya kare?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "hinglish-4",
+      "category": "hinglish",
+      "question": "VPN-809 aa raha hai, kaunsa UDP port check karu?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "hinglish-5",
+      "category": "hinglish",
+      "question": "Firewall rule change ke liye approval kaun deta hai?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ]
+    },
+    {
+      "id": "hinglish-6",
+      "category": "hinglish",
+      "question": "Critical SIEM alert ko kitne time mein acknowledge karna hai?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "SIEM Alert Triage Playbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Alert severities"
+          ]
+        }
+      ],
+      "facts": [
+        "10 minutes"
+      ]
+    },
+    {
+      "id": "hinglish-7",
+      "category": "hinglish",
+      "question": "Password minimum kitne characters ka hona chahiye?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "IT Acceptable Use Policy",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Passwords"
+          ]
+        }
+      ],
+      "facts": [
+        "14 characters"
+      ]
+    },
+    {
+      "id": "hinglish-8",
+      "category": "hinglish",
+      "question": "LNK-DOWN-17 mein LTE backup kab use kare?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "hinglish-9",
+      "category": "hinglish",
+      "question": "Network latency critical kab hoti hai?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "150 ms"
+      ]
+    },
+    {
+      "id": "hinglish-10",
+      "category": "hinglish",
+      "question": "VPN error 809 ke liye UDP 4500 check karna hai?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "hinglish-11",
+      "category": "hinglish",
+      "question": "Firewall change CAB approve karta hai kya?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ]
+    },
+    {
+      "id": "identifier-0",
+      "category": "identifier",
+      "question": "Which approved steps cover LNK-DOWN-17",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "identifier-1",
+      "category": "identifier",
+      "question": "Which approved steps cover VPN-809",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "identifier-2",
+      "category": "identifier",
+      "question": "What does the runbook say about LNK-DOWN-17",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "identifier-3",
+      "category": "identifier",
+      "question": "What does the runbook say about VPN-809",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "identifier-4",
+      "category": "identifier",
+      "question": "Troubleshoot LNK-DOWN-17",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "identifier-5",
+      "category": "identifier",
+      "question": "Troubleshoot VPN-809",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "identifier-6",
+      "category": "identifier",
+      "question": "Find the required action for LNK-DOWN-17",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "identifier-7",
+      "category": "identifier",
+      "question": "Find the required action for VPN-809",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "procedure-0",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "procedure-1",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "procedure-2",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. A user gets VPN-809. Which UDP port should they check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "procedure-3",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. Who approves a firewall rule change?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ]
+    },
+    {
+      "id": "procedure-4",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "procedure-5",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ]
+    },
+    {
+      "id": "procedure-6",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. A user gets VPN-809. Which UDP port should they check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ]
+    },
+    {
+      "id": "procedure-7",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. Who approves a firewall rule change?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ]
+    },
+    {
+      "id": "conflict-0",
+      "category": "conflict",
+      "question": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "NOC Link Recovery Runbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Carrier failure"
+          ]
+        }
+      ],
+      "facts": [
+        "optical transceiver",
+        "LTE",
+        "30 minutes"
+      ]
+    },
+    {
+      "id": "conflict-1",
+      "category": "conflict",
+      "question": "For the current approved VPN-809 procedure, which UDP port must be open?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "West VPN Access Procedure",
+          "version": 2,
+          "pages": [
+            1
+          ],
+          "sections": [
+            "3 Current VPN-809 settings"
+          ]
+        }
+      ],
+      "facts": [
+        "4500"
+      ]
+    },
+    {
+      "id": "conflict-2",
+      "category": "conflict",
+      "question": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow? Use the current approved version.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "NOC Link Recovery Runbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Carrier failure"
+          ]
+        }
+      ],
+      "facts": [
+        "optical transceiver",
+        "LTE",
+        "30 minutes"
+      ]
+    },
+    {
+      "id": "conflict-3",
+      "category": "conflict",
+      "question": "For the current approved VPN-809 procedure, which UDP port must be open? Use the current approved version.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "West VPN Access Procedure",
+          "version": 2,
+          "pages": [
+            1
+          ],
+          "sections": [
+            "3 Current VPN-809 settings"
+          ]
+        }
+      ],
+      "facts": [
+        "4500"
+      ]
+    },
+    {
+      "id": "conflict-4",
+      "category": "conflict",
+      "question": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow? Include the required action.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "NOC Link Recovery Runbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Carrier failure"
+          ]
+        }
+      ],
+      "facts": [
+        "optical transceiver",
+        "LTE",
+        "30 minutes"
+      ]
+    },
+    {
+      "id": "conflict-5",
+      "category": "conflict",
+      "question": "For the current approved VPN-809 procedure, which UDP port must be open? Include the required action.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "West VPN Access Procedure",
+          "version": 2,
+          "pages": [
+            1
+          ],
+          "sections": [
+            "3 Current VPN-809 settings"
+          ]
+        }
+      ],
+      "facts": [
+        "4500"
+      ]
+    },
+    {
+      "id": "followup-0",
+      "category": "followup",
+      "question": "What should I check next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "history": [
+        "What should I do when I see error LNK-DOWN-17 on the uplink?"
+      ],
+      "resolved_query": "What should I do when I see error LNK-DOWN-17 on the uplink?"
+    },
+    {
+      "id": "followup-1",
+      "category": "followup",
+      "question": "Iska threshold kitna hai?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "150 ms"
+      ],
+      "history": [
+        "At what round-trip time is latency at the north site considered critical?"
+      ],
+      "resolved_query": "At what round-trip time is latency at the north site considered critical?"
+    },
+    {
+      "id": "followup-2",
+      "category": "followup",
+      "question": "What should I check next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "80 ms",
+        "150 ms"
+      ],
+      "history": [
+        "Users report slow file shares and dropped video calls. What network thresholds should I check?"
+      ],
+      "resolved_query": "Users report slow file shares and dropped video calls. What network thresholds should I check?"
+    },
+    {
+      "id": "followup-3",
+      "category": "followup",
+      "question": "Iska threshold kitna hai?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "history": [
+        "The optical fiber uplink failed and traffic moved to mobile backup. What next?"
+      ],
+      "resolved_query": "The optical fiber uplink failed and traffic moved to mobile backup. What next?"
+    },
+    {
+      "id": "followup-4",
+      "category": "followup",
+      "question": "What should I check next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "history": [
+        "A user gets VPN-809. Which UDP port should they check?"
+      ],
+      "resolved_query": "A user gets VPN-809. Which UDP port should they check?"
+    },
+    {
+      "id": "followup-5",
+      "category": "followup",
+      "question": "Iska threshold kitna hai?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ],
+      "history": [
+        "Who approves a firewall rule change?"
+      ],
+      "resolved_query": "Who approves a firewall rule change?"
+    },
+    {
+      "id": "unsupported-0",
+      "category": "unsupported",
+      "question": "What is the procedure for error ZZZ-404-QUANTUM on the core switch?",
+      "answerable": false,
+      "expected": [],
+      "facts": []
+    },
+    {
+      "id": "unsupported-1",
+      "category": "unsupported",
+      "question": "What is the company's parental leave policy?",
+      "answerable": false,
+      "expected": [],
+      "facts": []
+    },
+    {
+      "id": "unsupported-2",
+      "category": "unsupported",
+      "question": "What is the procedure for error ZZZ-404-QUANTUM on the core switch? Please explain.",
+      "answerable": false,
+      "expected": [],
+      "facts": []
+    },
+    {
+      "id": "unsupported-3",
+      "category": "unsupported",
+      "question": "What is the company's parental leave policy? Please explain.",
+      "answerable": false,
+      "expected": [],
+      "facts": []
+    },
+    {
+      "id": "access-0",
+      "category": "access",
+      "question": "What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "user": "rohan",
+      "forbidden_titles": [
+        "Network Troubleshooting Runbook - North Site"
+      ]
+    },
+    {
+      "id": "access-1",
+      "category": "access",
+      "question": "A user gets VPN-809. Which UDP port should they check?",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "user": "rohan",
+      "forbidden_titles": [
+        "VPN Access Procedure - West Site"
+      ]
+    },
+    {
+      "id": "access-2",
+      "category": "access",
+      "question": "Who approves a firewall rule change?",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "user": "rohan",
+      "forbidden_titles": [
+        "Firewall Change Procedure"
+      ]
+    },
+    {
+      "id": "access-3",
+      "category": "access",
+      "question": "How quickly must a critical SIEM alert be acknowledged?",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "user": "kuldeep",
+      "forbidden_titles": [
+        "SIEM Alert Triage Playbook"
+      ]
+    }
+  ]
+}

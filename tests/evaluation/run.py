@@ -208,7 +208,6 @@ async def _services(live: bool) -> tuple[Any, Any]:
     """Knowledge search and similar incidents, both indexed and ready."""
     from app.core.config import get_settings
     from app.integrations.development.tickets import DevelopmentTicketProvider
-    from app.rag.reranking.reranker import NoopReranker
     from app.services.knowledge import (
         KnowledgeService,
         get_document_repository,
@@ -233,6 +232,9 @@ async def _services(live: bool) -> tuple[Any, Any]:
             get_reranker(settings),
             get_document_repository(settings),
             settings.knowledge_min_similarity,
+            settings.knowledge_candidate_count,
+            enable_query_expansion=settings.knowledge_query_expansion,
+            reranker_top_k=settings.reranker_top_k,
         )
         similar = SimilarIncidentService(
             get_similar_store(settings),
@@ -247,7 +249,11 @@ async def _services(live: bool) -> tuple[Any, Any]:
         await harness.importer.import_folder(SAMPLES)
         # The stand-in embedder scores lower than BGE-M3; same cut-offs as the tests.
         knowledge = KnowledgeService(
-            harness.store, harness.embedder, NoopReranker(), harness.repository, 0.15
+            harness.store, harness.embedder, get_reranker(get_settings()),
+            harness.repository, 0.15,
+            candidate_count=get_settings().knowledge_candidate_count,
+            enable_query_expansion=get_settings().knowledge_query_expansion,
+            reranker_top_k=get_settings().reranker_top_k
         )
         similar = SimilarIncidentService(
             TicketVectorStore(harness.client, "eval_tickets"),

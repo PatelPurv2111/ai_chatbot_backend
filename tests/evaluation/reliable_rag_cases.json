@@ -1,0 +1,1839 @@
+{
+  "description": "English regression set. Fixed stratified 60/40 split before ranking experiments. Fact strings are retrieval checks, not semantic answer guarantees. Live labels grounded in local FortiOS source pages; samples use fixed fixture corpus.",
+  "cases": [
+    {
+      "id": "english-0",
+      "category": "english",
+      "question": "What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "english-1",
+      "category": "english",
+      "question": "At what round-trip time is latency at the north site considered critical?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "150 ms"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "english-2",
+      "category": "english",
+      "question": "Users report slow file shares and dropped video calls. What network thresholds should I check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "80 ms",
+        "150 ms"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "english-3",
+      "category": "english",
+      "question": "The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "english-4",
+      "category": "english",
+      "question": "A user gets VPN-809. Which UDP port should they check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "english-5",
+      "category": "english",
+      "question": "Who approves a firewall rule change?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "english-6",
+      "category": "english",
+      "question": "How quickly must a critical SIEM alert be acknowledged?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "SIEM Alert Triage Playbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Alert severities"
+          ]
+        }
+      ],
+      "facts": [
+        "10 minutes"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "english-7",
+      "category": "english",
+      "question": "How long must a password be?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "IT Acceptable Use Policy",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Passwords"
+          ]
+        }
+      ],
+      "facts": [
+        "14 characters"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "english-8",
+      "category": "english",
+      "question": "According to the approved documents, What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "english-9",
+      "category": "english",
+      "question": "According to the approved documents, At what round-trip time is latency at the north site considered critical?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "150 ms"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "english-10",
+      "category": "english",
+      "question": "According to the approved documents, Users report slow file shares and dropped video calls. What network thresholds should I check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "80 ms",
+        "150 ms"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "english-11",
+      "category": "english",
+      "question": "According to the approved documents, The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "identifier-0",
+      "category": "identifier",
+      "question": "Which approved steps cover LNK-DOWN-17",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "identifier-1",
+      "category": "identifier",
+      "question": "Which approved steps cover VPN-809",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "identifier-2",
+      "category": "identifier",
+      "question": "What does the runbook say about LNK-DOWN-17",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "identifier-3",
+      "category": "identifier",
+      "question": "What does the runbook say about VPN-809",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "identifier-4",
+      "category": "identifier",
+      "question": "Troubleshoot LNK-DOWN-17",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "identifier-5",
+      "category": "identifier",
+      "question": "Troubleshoot VPN-809",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "identifier-6",
+      "category": "identifier",
+      "question": "Find the required action for LNK-DOWN-17",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "identifier-7",
+      "category": "identifier",
+      "question": "Find the required action for VPN-809",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "procedure-0",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "procedure-1",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "procedure-2",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. A user gets VPN-809. Which UDP port should they check?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "procedure-3",
+      "category": "procedure",
+      "question": "Explain the documented steps and required checks. Who approves a firewall rule change?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "procedure-4",
+      "category": "procedure",
+      "question": "After alarm LNK-DOWN-17, which backup link is carrying traffic and what diagnostic checks should I perform?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "procedure-5",
+      "category": "procedure",
+      "question": "The primary fibre connection has failed over. Explain what LTE backup means and how the uplink alarm identifies this condition.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "procedure-6",
+      "category": "procedure",
+      "question": "For VPN-809, give the documented UDP connectivity check before changing the VPN configuration.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "procedure-7",
+      "category": "procedure",
+      "question": "Before implementing a firewall rule change, which approval board must authorize it?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "conflict-0",
+      "category": "conflict",
+      "question": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "NOC Link Recovery Runbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Carrier failure"
+          ]
+        }
+      ],
+      "facts": [
+        "optical transceiver",
+        "LTE",
+        "30 minutes"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "conflict-1",
+      "category": "conflict",
+      "question": "For the current approved VPN-809 procedure, which UDP port must be open?",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "West VPN Access Procedure",
+          "version": 2,
+          "pages": [
+            1
+          ],
+          "sections": [
+            "3 Current VPN-809 settings"
+          ]
+        }
+      ],
+      "facts": [
+        "4500"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "conflict-2",
+      "category": "conflict",
+      "question": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow? Use the current approved version.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "NOC Link Recovery Runbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Carrier failure"
+          ]
+        }
+      ],
+      "facts": [
+        "optical transceiver",
+        "LTE",
+        "30 minutes"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "conflict-3",
+      "category": "conflict",
+      "question": "For the current approved VPN-809 procedure, which UDP port must be open? Use the current approved version.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "West VPN Access Procedure",
+          "version": 2,
+          "pages": [
+            1
+          ],
+          "sections": [
+            "3 Current VPN-809 settings"
+          ]
+        }
+      ],
+      "facts": [
+        "4500"
+      ],
+      "corpus": "samples",
+      "split": "heldout"
+    },
+    {
+      "id": "conflict-4",
+      "category": "conflict",
+      "question": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow? Include the required action.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "NOC Link Recovery Runbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Carrier failure"
+          ]
+        }
+      ],
+      "facts": [
+        "optical transceiver",
+        "LTE",
+        "30 minutes"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "conflict-5",
+      "category": "conflict",
+      "question": "For the current approved VPN-809 procedure, which UDP port must be open? Include the required action.",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "West VPN Access Procedure",
+          "version": 2,
+          "pages": [
+            1
+          ],
+          "sections": [
+            "3 Current VPN-809 settings"
+          ]
+        }
+      ],
+      "facts": [
+        "4500"
+      ],
+      "corpus": "samples",
+      "split": "development"
+    },
+    {
+      "id": "live-capwap",
+      "question": "Which ports does FortiAP use for CAPWAP?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            1,
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "5246-5247"
+      ],
+      "corpus": "fortios",
+      "split": "heldout"
+    },
+    {
+      "id": "live-hitless",
+      "question": "Which UDP ports does FortiAP Hitless HA use?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            1,
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "5248-5249"
+      ],
+      "corpus": "fortios",
+      "split": "development"
+    },
+    {
+      "id": "live-fortilink",
+      "question": "What outgoing port does FortiSwitch FortiLink use?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        "5246-5247"
+      ],
+      "corpus": "fortios",
+      "split": "heldout"
+    },
+    {
+      "id": "live-flow",
+      "question": "What outgoing UDP ports are used by NetFlow and sFlow collectors?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        "2055",
+        "6343"
+      ],
+      "corpus": "fortios",
+      "split": "development"
+    },
+    {
+      "id": "live-ha",
+      "question": "Which TCP and UDP ports are used for FortiGate HA synchronization?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            2,
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "703"
+      ],
+      "corpus": "fortios",
+      "split": "development"
+    },
+    {
+      "id": "live-anycast",
+      "question": "What is the FortiGuard object download anycast domain name?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "facts": [
+        "globalupdate.fortinet.net"
+      ],
+      "corpus": "fortios",
+      "split": "development"
+    },
+    {
+      "id": "live-time",
+      "question": "Which protocols are recommended to set FortiGate system time?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Best Practices",
+          "pages": [
+            9
+          ]
+        }
+      ],
+      "facts": [
+        "NTP",
+        "PTP"
+      ],
+      "corpus": "fortios",
+      "split": "development"
+    },
+    {
+      "id": "live-sdwan",
+      "question": "Do basic FortiGate SD-WAN functions require an additional license, and which features need the SD-WAN Service Bundle?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Best Practices",
+          "pages": [
+            22
+          ]
+        }
+      ],
+      "facts": [
+        "free",
+        "SLA",
+        "speed"
+      ],
+      "corpus": "fortios",
+      "split": "development"
+    },
+    {
+      "id": "live-sla",
+      "question": "How should performance SLAs be configured for business-critical SD-WAN applications?",
+      "category": "english",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Best Practices",
+          "pages": [
+            23
+          ]
+        }
+      ],
+      "facts": [
+        "latency",
+        "jitter"
+      ],
+      "corpus": "fortios",
+      "split": "heldout"
+    },
+    {
+      "id": "live-table-0",
+      "question": "Which outgoing UDP port does FortiAuthenticator RADIUS use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "1812"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-1",
+      "question": "Which outgoing UDP port does FortiAuthenticator RADIUS Accounting use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "1813"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "live-table-2",
+      "question": "Which TCP port does outgoing FortiAuthenticator FSSO use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "8000"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-3",
+      "question": "Which outgoing TCP port does FortiGateCloud management use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "541"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-4",
+      "question": "Which outgoing TCP port does FortiGuard Cloud Application Database use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            5
+          ]
+        }
+      ],
+      "facts": [
+        "9582"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-5",
+      "question": "Which TCP ports does FortiGuard secure DNS filtering use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            5
+          ]
+        }
+      ],
+      "facts": [
+        "853"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-6",
+      "question": "Which outgoing TCP port does FortiGuard IPv6 FGFM tunnel use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            5
+          ]
+        }
+      ],
+      "facts": [
+        "542"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-7",
+      "question": "Which outgoing TCP port does FortiSandbox OFTP use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            5
+          ]
+        }
+      ],
+      "facts": [
+        "514"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "live-table-8",
+      "question": "Which TCP port does FortiTokenCloud use for two-factor authentication requests?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        "8686"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "live-table-9",
+      "question": "Which TCP port does the FortiTokenMobile push proxy use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        "443"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-10",
+      "question": "Which outgoing TCP port is used for email notifications?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "facts": [
+        "465"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-11",
+      "question": "What is the FortiGate Cloud logging anycast domain?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "facts": [
+        "globallogctrl.fortinet.net"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "live-table-12",
+      "question": "What is the Secure DNS anycast domain?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "facts": [
+        "globalsdns.fortinet.net"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "live-table-13",
+      "question": "What is the FortiCare registration non-anycast domain?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "facts": [
+        "directregistration.fortinet.com"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-14",
+      "question": "Which UDP ports does FortiExtender incoming control channel use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            1
+          ]
+        }
+      ],
+      "facts": [
+        "5246"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-15",
+      "question": "Which TCP port does FortiPortal incoming REST API communication use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        "443"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "live-table-16",
+      "question": "Which UDP port does FortiGate unicast heartbeat for Azure use?",
+      "category": "table",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            2
+          ]
+        }
+      ],
+      "facts": [
+        "730"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "unsupported-0",
+      "question": "According to the documents, what is XYZ-999 approved recovery steps?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-1",
+      "question": "According to the documents, what is company CIO private phone number?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "heldout"
+    },
+    {
+      "id": "unsupported-2",
+      "question": "According to the documents, what is corporate travel allowance amount?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-3",
+      "question": "According to the documents, what is company holiday calendar next year?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-4",
+      "question": "According to the documents, what is approved password for FortiGate admin?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "heldout"
+    },
+    {
+      "id": "unsupported-5",
+      "question": "According to the documents, what is INC-DOESNOTEXIST company vendor contract price?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-6",
+      "question": "According to the documents, what is approved procedure for fictional code NET-XYZ-999?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-7",
+      "question": "According to the documents, what is which engineer is on leave tomorrow?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-8",
+      "question": "According to the documents, what is company office lease expiration?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "heldout"
+    },
+    {
+      "id": "unsupported-9",
+      "question": "According to the documents, what is Mars office router serial number?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "heldout"
+    },
+    {
+      "id": "unsupported-10",
+      "question": "According to the documents, what is who won the company sports final?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-11",
+      "question": "According to the documents, what is approved model-specific command for imaginary device FGT-XYZ?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "heldout"
+    },
+    {
+      "id": "unsupported-12",
+      "question": "According to the documents, what is company salary revision percentage?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-13",
+      "question": "According to the documents, what is internal policy on personal car reimbursement?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "development"
+    },
+    {
+      "id": "unsupported-14",
+      "question": "According to the documents, what is FortiGate teleportation protocol port?",
+      "category": "unsupported",
+      "corpus": "both",
+      "answerable": false,
+      "expected": [],
+      "facts": [],
+      "split": "heldout"
+    },
+    {
+      "id": "route-0",
+      "question": "Hello",
+      "category": "routing",
+      "expected_route": "conversation",
+      "split": "heldout"
+    },
+    {
+      "id": "route-1",
+      "question": "Thanks",
+      "category": "routing",
+      "expected_route": "conversation",
+      "split": "development"
+    },
+    {
+      "id": "route-2",
+      "question": "What is the status of INC-1035?",
+      "category": "routing",
+      "expected_route": "tickets",
+      "split": "heldout"
+    },
+    {
+      "id": "route-3",
+      "question": "Change INC-1035 priority to High",
+      "category": "routing",
+      "expected_route": "tickets",
+      "split": "development"
+    },
+    {
+      "id": "route-4",
+      "question": "Add a comment to INC-1035",
+      "category": "routing",
+      "expected_route": "tickets",
+      "split": "development"
+    },
+    {
+      "id": "route-5",
+      "question": "Find VPN tickets",
+      "category": "routing",
+      "expected_route": "tickets",
+      "split": "heldout"
+    },
+    {
+      "id": "route-6",
+      "question": "List open incidents",
+      "category": "routing",
+      "expected_route": "tickets",
+      "split": "development"
+    },
+    {
+      "id": "route-7",
+      "question": "Read comments on INC-1035",
+      "category": "routing",
+      "expected_route": "tickets",
+      "split": "development"
+    },
+    {
+      "id": "route-8",
+      "question": "Who is assigned to INC-1035?",
+      "category": "routing",
+      "expected_route": "tickets",
+      "split": "development"
+    },
+    {
+      "id": "route-9",
+      "question": "Which protocols set FortiGate system time?",
+      "category": "routing",
+      "expected_route": "knowledge",
+      "split": "heldout"
+    },
+    {
+      "id": "route-10",
+      "question": "What does interface status mean?",
+      "category": "routing",
+      "expected_route": "knowledge",
+      "split": "heldout"
+    },
+    {
+      "id": "route-11",
+      "question": "What is the priority of this policy?",
+      "category": "routing",
+      "expected_route": "clarify",
+      "split": "heldout"
+    },
+    {
+      "id": "route-12",
+      "question": "What is its timeout?",
+      "category": "routing",
+      "expected_route": "clarify",
+      "split": "development"
+    },
+    {
+      "id": "route-13",
+      "question": "What is the status of INC-1035 and which documented procedure applies?",
+      "category": "routing",
+      "expected_route": "mixed",
+      "split": "development"
+    },
+    {
+      "id": "route-14",
+      "question": "Who approves firewall rule changes?",
+      "category": "routing",
+      "expected_route": "knowledge",
+      "split": "development"
+    },
+    {
+      "id": "followup-0",
+      "question": "Which values apply to it?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What should I do when I see error LNK-DOWN-17 on the uplink?"
+        }
+      ],
+      "resolved_query": "What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "category": "followup",
+      "corpus": "samples",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "followup-1",
+      "question": "What about that procedure?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Who approves a firewall rule change?"
+        }
+      ],
+      "resolved_query": "Who approves a firewall rule change?",
+      "category": "followup",
+      "corpus": "samples",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Firewall Change Procedure",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Approval"
+          ]
+        }
+      ],
+      "facts": [
+        "Change Advisory Board",
+        "CAB"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "followup-2",
+      "question": "Which values apply to it?",
+      "history": [
+        {
+          "role": "user",
+          "content": "According to the approved documents, Users report slow file shares and dropped video calls. What network thresholds should I check?"
+        }
+      ],
+      "resolved_query": "According to the approved documents, Users report slow file shares and dropped video calls. What network thresholds should I check?",
+      "category": "followup",
+      "corpus": "samples",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "2 Symptoms and thresholds"
+          ]
+        }
+      ],
+      "facts": [
+        "80 ms",
+        "150 ms"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "followup-3",
+      "question": "What about that procedure?",
+      "history": [
+        {
+          "role": "user",
+          "content": "What does the runbook say about VPN-809"
+        }
+      ],
+      "resolved_query": "What does the runbook say about VPN-809",
+      "category": "followup",
+      "corpus": "samples",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "VPN Access Procedure - West Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Common errors"
+          ]
+        }
+      ],
+      "facts": [
+        "4500",
+        "UDP"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "followup-4",
+      "question": "Which values apply to it?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain the documented steps and required checks. What should I do when I see error LNK-DOWN-17 on the uplink?"
+        }
+      ],
+      "resolved_query": "Explain the documented steps and required checks. What should I do when I see error LNK-DOWN-17 on the uplink?",
+      "category": "followup",
+      "corpus": "samples",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "followup-5",
+      "question": "What about that procedure?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Explain the documented steps and required checks. The optical fiber uplink failed and traffic moved to mobile backup. What next?"
+        }
+      ],
+      "resolved_query": "Explain the documented steps and required checks. The optical fiber uplink failed and traffic moved to mobile backup. What next?",
+      "category": "followup",
+      "corpus": "samples",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "Network Troubleshooting Runbook - North Site",
+          "pages": [
+            2
+          ],
+          "sections": [
+            "3 Diagnosis",
+            "4 Escalation"
+          ]
+        }
+      ],
+      "facts": [
+        "LNK-DOWN-17",
+        "LTE"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "followup-6",
+      "question": "Which values apply to it?",
+      "history": [
+        {
+          "role": "user",
+          "content": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow? Use the current approved version."
+        }
+      ],
+      "resolved_query": "For LINK-88 downstream carrier failure, what recovery steps should NOC follow? Use the current approved version.",
+      "category": "followup",
+      "corpus": "samples",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "NOC Link Recovery Runbook",
+          "pages": [
+            1
+          ],
+          "sections": [
+            "1 Carrier failure"
+          ]
+        }
+      ],
+      "facts": [
+        "optical transceiver",
+        "LTE",
+        "30 minutes"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "followup-7",
+      "question": "What about that procedure?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Which UDP ports does FortiAP Hitless HA use?"
+        }
+      ],
+      "resolved_query": "Which UDP ports does FortiAP Hitless HA use?",
+      "category": "followup",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            1,
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "5248-5249"
+      ],
+      "split": "development"
+    },
+    {
+      "id": "followup-8",
+      "question": "Which values apply to it?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Which protocols are recommended to set FortiGate system time?"
+        }
+      ],
+      "resolved_query": "Which protocols are recommended to set FortiGate system time?",
+      "category": "followup",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Best Practices",
+          "pages": [
+            9
+          ]
+        }
+      ],
+      "facts": [
+        "NTP",
+        "PTP"
+      ],
+      "split": "heldout"
+    },
+    {
+      "id": "followup-9",
+      "question": "What about that procedure?",
+      "history": [
+        {
+          "role": "user",
+          "content": "Which TCP port does outgoing FortiAuthenticator FSSO use?"
+        }
+      ],
+      "resolved_query": "Which TCP port does outgoing FortiAuthenticator FSSO use?",
+      "category": "followup",
+      "corpus": "fortios",
+      "answerable": true,
+      "expected": [
+        {
+          "title": "FortiOS 8.0.0 Ports (v2)",
+          "pages": [
+            4
+          ]
+        }
+      ],
+      "facts": [
+        "8000"
+      ],
+      "split": "development"
+    }
+  ]
+}
