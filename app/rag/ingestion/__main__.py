@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.rag.embeddings.dense import get_sentence_transformer_embedder
 from app.rag.ingestion.importer import KnowledgeImporter
 from app.rag.ingestion.manifest import ManifestError, read_manifest
+from app.rag.retrieval.cache import RetrievalCache
 from app.rag.retrieval.store import KnowledgeStore, get_qdrant_client
 from app.repositories.knowledge import SqlDocumentRepository
 from app.services.audit import DatabaseAuditRecorder
@@ -20,6 +21,7 @@ from app.services.audit import DatabaseAuditRecorder
 
 async def run_import(folder: Path) -> int:
     settings = get_settings()
+    cache = RetrievalCache(settings.redis_url, collection=settings.knowledge_collection)
     importer = KnowledgeImporter(
         repository=SqlDocumentRepository(settings.database_url),
         store=KnowledgeStore(
@@ -35,9 +37,13 @@ async def run_import(folder: Path) -> int:
         chunk_size=settings.knowledge_chunk_size,
         chunk_overlap=settings.knowledge_chunk_overlap,
         log=print,
+        cache=cache,
     )
     print(f"Loading {settings.embedding_model} on {settings.embedding_device}...")
-    report = await importer.import_folder(folder)
+    try:
+        report = await importer.import_folder(folder)
+    finally:
+        await cache.close()
     print(
         f"\nDone: {len(report.imported)} imported, {len(report.unchanged)} unchanged, "
         f"{len(report.failed)} failed, {len(report.retired)} retired."

@@ -45,8 +45,12 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+PROCESSING_VERSION = "structured-extraction-v2"
+
+
 def _fingerprint(entry: ManifestEntry, sha256: str) -> str:
     fields = [
+        PROCESSING_VERSION,
         sha256,
         entry.title,
         entry.customer_id,
@@ -58,7 +62,7 @@ def _fingerprint(entry: ManifestEntry, sha256: str) -> str:
 
 
 def _chunk_content_hash(section: str | None, text: str) -> str:
-    """Hash the normalized section and text to detect identical chunks across documents."""
+    """Hash section and text to detect identical chunks across documents."""
     h = hashlib.sha256()
     h.update((section or "").strip().lower().encode())
     h.update(b"\x00")
@@ -113,6 +117,8 @@ class KnowledgeImporter:
             retired = await self._repository.retire(key)
             if retired is not None:
                 await self._store.delete_document(str(retired.id))
+                if self._cache is not None:
+                    await self._cache.clear_all()
                 report.retired.append(key)
                 self._log(f"retired   {key}")
                 await self._record(
@@ -201,7 +207,7 @@ class KnowledgeImporter:
                 for chunk in unique_chunks
             ]
 
-            # Section & chunk-level embedding cache: only compute embeddings for new/modified content
+            # Reuse vectors for unchanged section content.
             needed_indices = []
             needed_texts = []
             cached_vectors: list[list[float] | None] = [None] * len(stored)

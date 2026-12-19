@@ -1,8 +1,10 @@
 import shutil
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
+from app.rag.retrieval.cache import RetrievalCache
 from app.repositories.knowledge import FAILED, READY, RETIRED, SUPERSEDED
 from tests.knowledge_fixtures import SAMPLES, KnowledgeHarness
 
@@ -92,10 +94,13 @@ async def test_failed_new_version_keeps_the_previous_one_live(folder: Path) -> N
 async def test_documents_removed_from_manifest_are_retired(folder: Path) -> None:
     harness = KnowledgeHarness()
     await harness.importer.import_folder(folder)
+    cache = AsyncMock(spec=RetrievalCache)
+    harness.importer._cache = cache
     set_row(folder, POLICY, None)
 
     report = await harness.importer.import_folder(folder)
 
+    cache.clear_all.assert_awaited_once()
     assert report.retired == [POLICY]
     assert await harness.repository.active(POLICY) is None
     assert {
