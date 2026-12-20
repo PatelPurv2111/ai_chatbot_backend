@@ -22,6 +22,7 @@ class KnowledgeSearchResult(BaseModel):
 
 
 class KnowledgeSearchResponse(BaseModel):
+    diagnostics: dict[str, object] = Field(default_factory=dict, exclude=True)
     query: str
     # Query terms for highlighting matches in snippets.
     terms: list[str]

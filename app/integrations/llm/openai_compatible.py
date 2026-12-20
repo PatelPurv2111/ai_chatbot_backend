@@ -37,6 +37,21 @@ def _message(message: ModelMessage) -> dict[str, Any]:
     return body
 
 
+def _strict_schema(value: Any) -> Any:
+    """Providers require every object key even when Python supplies defaults."""
+    if isinstance(value, list):
+        return [_strict_schema(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result = {
+        key: _strict_schema(item) for key, item in value.items() if key != "default"
+    }
+    if "properties" in result:
+        result["required"] = list(result["properties"])
+        result["additionalProperties"] = False
+    return result
+
+
 class OpenAICompatibleChatModel:
     def __init__(
         self,
@@ -60,6 +75,29 @@ class OpenAICompatibleChatModel:
         self._max_output_tokens = max_output_tokens
         self._prompt_caching = prompt_caching
         self._transport = transport
+
+    async def complete_structured(
+        self, messages: Sequence[ModelMessage], schema: dict[str, Any]
+    ) -> ModelReply:
+        payload = {
+            "model": self.name,
+            "messages": [_message(m) for m in messages],
+            "temperature": 0,
+            "max_tokens": self._max_output_tokens,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "atlas_response",
+                    "strict": True,
+                    "schema": _strict_schema(schema),
+                },
+            },
+        }
+        body = await self._post(payload)
+        try:
+            return ModelReply(str(body["choices"][0]["message"]["content"]))
+        except (KeyError, TypeError, IndexError) as exc:
+            raise ChatModelError("Malformed structured response") from exc
 
     async def complete(
         self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]

@@ -60,6 +60,9 @@ class ChatRepository(Protocol):
         self, owner_id: str, session_id: uuid.UUID
     ) -> SessionRecord | None: ...
     async def messages(self, session_id: uuid.UUID) -> list[MessageRecord]: ...
+    async def recent_messages(
+        self, session_id: uuid.UUID, limit: int
+    ) -> list[MessageRecord]: ...
     async def save_turn(
         self,
         owner_id: str,
@@ -134,6 +137,20 @@ class SqlChatRepository:
                 .order_by(ChatMessage.created_at)
             )
             return [_message(row) for row in rows]
+
+    async def recent_messages(
+        self, session_id: uuid.UUID, limit: int
+    ) -> list[MessageRecord]:
+        if limit <= 0:
+            return []
+        async with self._sessions() as session:
+            rows = await session.scalars(
+                select(ChatMessage)
+                .where(ChatMessage.session_id == session_id)
+                .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+                .limit(limit)
+            )
+            return [_message(row) for row in reversed(rows.all())]
 
     async def save_turn(
         self,
@@ -265,6 +282,13 @@ class MemoryChatRepository:
 
     async def messages(self, session_id: uuid.UUID) -> list[MessageRecord]:
         return list(self.messages_by_session.get(session_id, []))
+
+    async def recent_messages(
+        self, session_id: uuid.UUID, limit: int
+    ) -> list[MessageRecord]:
+        if limit <= 0:
+            return []
+        return self.messages_by_session.get(session_id, [])[-limit:]
 
     async def save_turn(
         self,

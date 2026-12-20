@@ -62,15 +62,36 @@ def _format_table(table: list[list[str | None]]) -> str:
 
 
 def _extract_page_text(page: object) -> str:
-    """Extract text from a pdfplumber page, formatting tables as pipe-delimited rows."""
-    tables = page.extract_tables() or []  # type: ignore[attr-defined]
+    """Preserve table position and exclude its text from narrative extraction."""
+    tables = page.find_tables()  # type: ignore[attr-defined]
     if not tables:
-        return page.extract_text() or ""  # type: ignore[attr-defined]
-    table_blocks = [block for t in tables if (block := _format_table(t))]
-    plain = page.extract_text() or ""  # type: ignore[attr-defined]
-    if table_blocks:
-        return (plain + "\n\n" + "\n\n".join(table_blocks)).strip()
-    return plain
+        return page.extract_text(x_tolerance=1) or ""  # type: ignore[attr-defined]
+    blocks = []
+    top = page.bbox[1]  # type: ignore[attr-defined]
+    left, _, right, bottom = page.bbox  # type: ignore[attr-defined]
+    for table in sorted(tables, key=lambda t: t.bbox[1]):
+        if table.bbox[1] > top:
+            region = page.crop((left, top, right, table.bbox[1]))  # type: ignore[attr-defined]
+            blocks.append(region.extract_text(x_tolerance=1) or "")
+        rows = table.extract(x_tolerance=1)
+        # Only geometrically merged cells inherit a label; ordinary blanks stay blank.
+        for r_index, row in enumerate(table.rows):
+            for c_index, cell in enumerate(row.cells):
+                if cell is not None or rows[r_index][c_index]:
+                    continue
+                for previous in range(r_index - 1, -1, -1):
+                    parent = table.rows[previous].cells[c_index]
+                    if parent is not None:
+                        if parent[3] >= row.bbox[3] and rows[previous][c_index]:
+                            rows[r_index][c_index] = rows[previous][c_index]
+                        break
+        blocks.append(_format_table(rows))
+        top = max(top, table.bbox[3])
+    if top < bottom:
+        blocks.append(
+            page.crop((left, top, right, bottom)).extract_text(x_tolerance=1) or ""  # type: ignore[attr-defined]
+        )
+    return "\n\n".join(block for block in blocks if block)
 
 
 def parse_pdf(path: Path) -> list[ParsedPage]:

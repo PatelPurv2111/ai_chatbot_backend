@@ -1,7 +1,7 @@
 """Measure document retrieval against page-labeled knowledge questions.
 
-    python -m tests.evaluation.retrieval                 # deterministic sample corpus
-    python -m tests.evaluation.retrieval --live  # configured Qdrant + embeddings
+python -m tests.evaluation.retrieval                 # deterministic sample corpus
+python -m tests.evaluation.retrieval --live  # configured Qdrant + embeddings
 """
 
 import argparse
@@ -27,10 +27,7 @@ def _is_relevant(result: dict[str, Any], expected: list[dict[str, Any]]) -> bool
         citation["title"] == label["title"]
         and citation["page"] in label["pages"]
         and ("version" not in label or citation["version"] == label["version"])
-        and (
-            not label.get("sections")
-            or citation["section"] in label["sections"]
-        )
+        and (not label.get("sections") or citation["section"] in label["sections"])
         for label in expected
     )
 
@@ -50,11 +47,7 @@ def _percentile(values: list[int], fraction: float) -> int:
 def _recall_at_10(
     hits: list[dict[str, Any]], expected: list[dict[str, Any]]
 ) -> float | None:
-    locations = [
-        (label, page)
-        for label in expected
-        for page in label["pages"]
-    ]
+    locations = [(label, page) for label in expected for page in label["pages"]]
     if not locations:
         return None
     found = sum(
@@ -116,8 +109,7 @@ async def evaluate(
         knowledge, _ = await _services(True)
         questions, skipped_cases = selected_cases(True)
     else:
-        from app.rag.reranking.reranker import NoopReranker
-        from app.services.knowledge import KnowledgeService
+        from app.services.knowledge import KnowledgeService, get_reranker
         from tests.knowledge_fixtures import SAMPLES, KnowledgeHarness
 
         harness = KnowledgeHarness()
@@ -149,9 +141,12 @@ async def evaluate(
         knowledge = KnowledgeService(
             harness.store,
             harness.embedder,
-            NoopReranker(),
+            get_reranker(get_settings()),
             harness.repository,
-            0.15,
+            min_similarity if min_similarity is not None else 0.15,
+            candidate_count=get_settings().knowledge_candidate_count,
+            enable_query_expansion=get_settings().knowledge_query_expansion,
+            reranker_top_k=get_settings().reranker_top_k,
         )
         questions, skipped_cases = selected_cases(False)
     warmup_ms = None
@@ -215,9 +210,7 @@ async def evaluate(
                 "top_10": hits,
                 "duration_ms": duration_ms,
                 "recall_at_10": _recall_at_10(hits, expected),
-                "precision_at_5": round(relevant_at_5 / 5, 3)
-                if expected
-                else None,
+                "precision_at_5": round(relevant_at_5 / 5, 3) if expected else None,
                 "facts_present": [
                     fact for fact in facts if fact.casefold() in relevant_text
                 ],

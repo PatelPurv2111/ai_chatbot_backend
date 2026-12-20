@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -56,7 +57,7 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = 1024
     # Ollama only: above 1.0 discourages the model from looping on the same lines.
     llm_repeat_penalty: float = 1.1
-    # Ollama keep_alive: -1 keeps the model loaded in RAM permanently, avoiding cold-start latency.
+    # Ollama keep_alive -1 keeps the model loaded, avoiding cold starts.
     llm_keep_alive: str = "-1"
     # Enables prefix prompt caching headers and deterministic prefix structure.
     llm_prompt_caching: bool = True
@@ -64,6 +65,9 @@ class Settings(BaseSettings):
     chat_max_tool_rounds: int = 4
     chat_tool_timeout_seconds: float = 20.0
     # Earlier user/assistant turns sent to the model with each new question.
+    chat_retrieval_first: bool = False
+    chat_evidence_validation: bool = False
+    knowledge_ranking_policy: Literal["hybrid", "rerank", "protected"] = "hybrid"
     chat_history_turns: int = 6
     embedding_model: str = "BAAI/bge-m3"
     embedding_device: str = "cpu"
@@ -72,6 +76,15 @@ class Settings(BaseSettings):
     embedding_local_files_only: bool = True
     # Optional cross-encoder (e.g. "BAAI/bge-reranker-v2-m3"); None keeps RRF order.
     reranker_model: str | None = None
+
+    reranker_revision: str | None = None
+    reranker_device: str = "cpu"
+    reranker_top_k: int = Field(default=12, ge=1, le=40)
+    reranker_batch_size: int = Field(default=4, ge=1)
+    reranker_max_length: int = Field(default=512, ge=32)
+    reranker_timeout_seconds: float = Field(default=2.0, gt=0)
+    reranker_warmup: bool = True
+    reranker_max_concurrent: int = Field(default=1, ge=1)
 
     # Folder the import reads from; previews serve the indexed PDFs from here.
     knowledge_base_dir: Path = Path("knowledge_base")

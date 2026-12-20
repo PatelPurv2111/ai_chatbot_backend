@@ -1,0 +1,68 @@
+{
+  "index_seconds": 54.03953619999811,
+  "models": [
+    {
+      "model": null,
+      "depth": 8,
+      "pass_rate": 1.0,
+      "p95_search_seconds": 0.9717571999935899,
+      "first_search_seconds": 0.9717571999935899,
+      "cases": [
+        {
+          "id": "access-3",
+          "category": "access",
+          "passed": true,
+          "reciprocal_rank": 0.0,
+          "titles": [
+            "Network Troubleshooting Runbook - North Site",
+            "IT Acceptable Use Policy"
+          ],
+          "facts": true,
+          "seconds": 0.9717571999935899
+        }
+      ]
+    },
+    {
+      "model": "cross-encoder/ms-marco-MiniLM-L6-v2",
+      "depth": 8,
+      "pass_rate": 1.0,
+      "p95_search_seconds": 0.5359111000143457,
+      "first_search_seconds": 0.5359111000143457,
+      "cases": [
+        {
+          "id": "access-3",
+          "category": "access",
+          "passed": true,
+          "reciprocal_rank": 0.0,
+          "titles": [
+            "Network Troubleshooting Runbook - North Site",
+            "IT Acceptable Use Policy"
+          ],
+          "facts": true,
+          "seconds": 0.5359111000143457
+        }
+      ]
+    },
+    {
+      "model": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+      "depth": 8,
+      "pass_rate": 1.0,
+      "p95_search_seconds": 1.2958814000012353,
+      "first_search_seconds": 1.2958814000012353,
+      "cases": [
+        {
+          "id": "access-3",
+          "category": "access",
+          "passed": true,
+          "reciprocal_rank": 0.0,
+          "titles": [
+            "Network Troubleshooting Runbook - North Site",
+            "IT Acceptable Use Policy"
+          ],
+          "facts": true,
+          "seconds": 1.2958814000012353
+        }
+      ]
+    }
+  ]
+}

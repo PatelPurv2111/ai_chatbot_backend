@@ -1,9 +1,9 @@
 """Text extraction from Word (.docx) documents, section by section."""
 
-import re
 from pathlib import Path
 
 from docx import Document
+from docx.oxml.ns import qn
 from docx.oxml.table import CT_Tbl
 from docx.oxml.text.paragraph import CT_P
 from docx.table import Table
@@ -38,24 +38,22 @@ def parse_docx(path: Path) -> list[ParsedPage]:
         if isinstance(child, CT_P):
             p = Paragraph(child, doc)
             text_clean = p.text.strip()
-            if not text_clean:
-                continue
 
             # Check for page breaks
             has_page_break = any(
-                "page" in r._r.xml.lower()
-                for r in p.runs
-            )
+                node.get(qn("w:type")) == "page" for node in p._p.iter(qn("w:br"))
+            ) or bool(p.paragraph_format.page_break_before)
             if has_page_break and current_lines:
                 flush_page()
 
-            current_lines.append(text_clean)
+            if text_clean:
+                current_lines.append(text_clean)
         elif isinstance(child, CT_Tbl):
             tbl = Table(child, doc)
             table_lines: list[str] = []
             for row in tbl.rows:
-                cells = [" ".join(c.text.split()) for c in row.cells if c.text.strip()]
-                if cells:
+                cells = [" ".join(c.text.split()) for c in row.cells]
+                if any(cells):
                     table_lines.append(" | ".join(cells))
             if table_lines:
                 current_lines.append("\n" + "\n".join(table_lines) + "\n")

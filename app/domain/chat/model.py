@@ -30,6 +30,8 @@ class ModelMessage:
     # For role="tool": which call this answers.
     tool_call_id: str | None = None
     tool_name: str | None = None
+    source_metadata: tuple[dict[str, Any], ...] = ()
+    operation_metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +52,10 @@ class ChatModel(Protocol):
 
     async def complete(
         self, messages: Sequence[ModelMessage], tools: Sequence[ToolSpec]
+    ) -> ModelReply: ...
+
+    async def complete_structured(
+        self, messages: Sequence[ModelMessage], schema: dict[str, Any]
     ) -> ModelReply: ...
 
     def stream(

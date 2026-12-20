@@ -102,7 +102,20 @@ TICKET_CHANGES = Counter(
     "rejected, cancelled, expired, failed).",
 )
 
+RERANK_CALLS = Counter("reranker_calls_total", "Reranker outcomes.")
+RERANK_SECONDS = Histogram(
+    "reranker_duration_seconds", "Reranker request duration.",
+    (0.05, 0.1, 0.25, 0.5, 1, 2, 5),
+)
+
+RERANK_CANDIDATES = Counter("reranker_candidates_total", "Passages scored.")
+RETRIEVAL_CACHE = Counter("retrieval_cache_total", "Retrieval cache outcomes.")
+
 REGISTRY = (
+    RERANK_CANDIDATES,
+    RETRIEVAL_CACHE,
+    RERANK_CALLS,
+    RERANK_SECONDS,
     CHAT_ANSWERS,
     CHAT_ANSWER_SECONDS,
     CHAT_TOOL_CALLS,

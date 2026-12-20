@@ -24,12 +24,30 @@ class Chunk:
 
 
 def _is_heading(line: str) -> bool:
+    if re.match(r"^(?:TCP|UDP|ESP|ICMP)(?:/|\b)", line, re.I):
+        return False
     return bool(HEADING.match(line)) and not line.endswith((".", ",", ";", ":"))
 
 
 def _pieces(text: str, size: int) -> Iterable[str]:
     """Yield units no longer than ``size``: paragraphs, sentences, then words."""
     for paragraph in re.split(r"\n\s*\n", text):
+        rows = [line.strip() for line in paragraph.splitlines() if line.strip()]
+        if len(rows) > 1 and all(row.startswith("|") for row in rows):
+            header = (
+                rows[0]
+                if re.match(
+                    r"^\|\s*(?:service|device|product|name)\s*\|", rows[0], re.I
+                )
+                else ""
+            )
+            for row in rows[1:] if header else rows:
+                unit = f"{header} {row}" if header else row
+                if len(unit) <= size:
+                    yield unit
+                else:
+                    yield from _pieces(unit.strip("|"), size)
+            continue
         paragraph = " ".join(paragraph.split())
         if not paragraph:
             continue

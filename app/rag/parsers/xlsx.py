@@ -15,7 +15,7 @@ def parse_xlsx(path: Path) -> list[ParsedPage]:
     """
     try:
         workbook = openpyxl.load_workbook(
-            filename=str(path), read_only=True, data_only=True
+            filename=str(path), read_only=True, data_only=False
         )
     except Exception as exc:
         raise DocumentParseError(
@@ -29,9 +29,18 @@ def parse_xlsx(path: Path) -> list[ParsedPage]:
             sheet = workbook[sheet_name]
             rows: list[str] = [f"Sheet: {sheet_name}"]
             for row in sheet.iter_rows(values_only=True):
-                non_empty = [str(val).strip() for val in row if val is not None and str(val).strip()]
-                if non_empty:
-                    rows.append(" | ".join(non_empty))
+                cells = [
+                    (
+                        "[unevaluated formula] " + val
+                        if isinstance(val, str) and val.startswith("=")
+                        else str(val).strip()
+                        if val is not None
+                        else ""
+                    )
+                    for val in row
+                ]
+                if any(cells):
+                    rows.append(" | ".join(cells))
 
             text = _clean("\n".join(rows))
             if len(rows) > 1:  # More than just the sheet title

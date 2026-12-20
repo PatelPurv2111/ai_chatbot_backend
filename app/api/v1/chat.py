@@ -169,6 +169,7 @@ def _answer_meta(
 ) -> dict[str, Any]:
     """Everything needed to reproduce or compare this answer later."""
     return {
+        **turn.diagnostics,
         "prompt_version": PROMPT_VERSION,
         "model": turn.model,
         "provider": settings.llm_provider,
@@ -290,9 +291,10 @@ async def _prepare(
     if body.session_id is None:
         return uuid.uuid4(), title_from(body.content), []
     session = await _owned_session(repository, user, body.session_id, audit)
-    history = history_messages(
-        await repository.messages(session.id), settings.chat_history_turns
+    recent = await repository.recent_messages(
+        session.id, settings.chat_history_turns * 2
     )
+    history = history_messages(recent)
     return session.id, None, history
 
 
@@ -348,7 +350,8 @@ async def _finish(
 _GREETING_REPLIES: dict[str, str] = {
     "good morning": (
         "Good morning! Hope your shift is going smoothly. I can help you look up "
-        "tickets, search knowledge procedures, or draft ticket changes—what can I help you with?"
+        "tickets, search knowledge procedures, or draft ticket changes—"
+        "what can I help you with?"
     ),
     "good afternoon": (
         "Good afternoon! Ready to assist with tickets, knowledge procedures, or "
@@ -398,7 +401,10 @@ def _fast_greeting_reply(text: str) -> str | None:
     if normalized in _GREETING_REPLIES:
         return _GREETING_REPLIES[normalized]
     if normalized in _PLEASANTRY_WORDS:
-        return "You're welcome! Let me know if you need help with any tickets, procedures, or changes."
+        return (
+            "You're welcome! Let me know if you need help "
+            "with any tickets, procedures, or changes."
+        )
     return None
 
 
@@ -430,7 +436,9 @@ async def send_message(
         )
     else:
         context = ToolContext(user, tickets, knowledge, SourceBook(), similar, changes)
-        turn = await orchestrator.answer(context, audit, session_id, history, body.content)
+        turn = await orchestrator.answer(
+            context, audit, session_id, history, body.content
+        )
     response = await _finish(
         turn, body, user, repository, audit, session_id, title, settings
     )
@@ -475,7 +483,7 @@ async def stream_message(
         yield _line({"type": "session", "session_id": str(session_id)})
         fast_reply = _fast_greeting_reply(body.content)
         if fast_reply is not None:
-            # Brief thinking pause so the radar/working indicator animates naturally (~1.1s),
+            # Preserve the brief pause for the working indicator (~1.1s).
             # then stream word-by-word over ~1s for a natural AI typing feel.
             await asyncio.sleep(1.1)
             words = fast_reply.split(" ")
